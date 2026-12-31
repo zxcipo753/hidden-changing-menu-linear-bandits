@@ -1,0 +1,27 @@
+cff-version: "1.2.0"
+message: "Please cite the manuscript and its accompanying verification software using the metadata below."
+type: software
+title: "The Price of a Linear Optimization Oracle for Hidden, Changing Action Sets"
+authors:
+  - family-names: "Wu"
+    given-names: "Peiwei"
+    orcid: "https://orcid.org/0009-0008-3096-1669"
+  - family-names: "Peng"
+    given-names: "Qian"
+    email: "qianpeng@student.unimelb.edu.au"
+    orcid: "https://orcid.org/0009-0009-2486-2485"
+contact:
+  - family-names: "Peng"
+    given-names: "Qian"
+    email: "qianpeng@student.unimelb.edu.au"
+version: "1.0.0"
+date-released: "2026-12-31"
+license: "CC-BY-4.0"
+repository-code: "https://github.com/zxcipo753/hidden-changing-menu-linear-bandits"
+keywords:
+  - "linear bandits"
+  - "changing action sets"
+  - "linear optimization oracle"
+  - "Thompson sampling"
+  - "minimax regret"
+  - "information-theoretic lower bounds"

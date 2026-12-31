@@ -1,0 +1,35 @@
+{
+  "title": "The Price of a Linear Optimization Oracle for Hidden, Changing Action Sets",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "creators": [
+    {
+      "name": "Wu, Peiwei",
+      "orcid": "0009-0008-3096-1669"
+    },
+    {
+      "name": "Peng, Qian",
+      "orcid": "0009-0009-2486-2485"
+    }
+  ],
+  "version": "1.0.0",
+  "publication_date": "2026-12-31",
+  "license": "cc-by-4.0",
+  "access_right": "open",
+  "description": "We determine the minimax expected regret for linear bandits with hidden, changing convex action sets accessed solely through a linear optimization oracle under an adaptive total query budget B >= T in dimension d >= 2 and horizon T >= d^2. In each round, the environment commits to a nonempty compact convex subset K_t of the closed Euclidean unit ball and a deterministic maximizing selector S_t, using the public history of previously played actions and observed rewards; the learner queries directions u, plays one returned point x_t, and receives one sub-Gaussian reward. For one call per round (B = T), the minimax regret is \\widetilde{\\Theta}(\\min\\{T, d^{3/2}\\sqrt{T}\\}), ruling out a uniform \\widetilde{O}(d\\sqrt{T}) rate (in particular giving \\Omega(d^3/\\sqrt{\\log d}) at T = d^3 and linear regret at T = d^2 for large d). Under an arbitrary adaptive budget B >= T with q = \\lfloor B/T \\rfloor, the minimax value satisfies (T/32)\\min\\{1, d/(\\rho\\sqrt{T})\\} <= V_B <= \\min\\{2T, 2 + (3\\beta D/p_0)\\sqrt{2TH}\\} with \\rho = \\sqrt{1-(128B)^{-2/(d-1)}}, capturing the exact tradeoff \\widetilde{\\Theta}(\\min\\{T, d\\sqrt{T}\\sqrt{1+d/\\log(eq)}\\}) uniformly in B up to logarithms in T, together with a polytope variant losing at most a constant factor. The lower bound uses a reference ball-only interaction with conditional Gaussian whitening and reorientation to mask a moving rank-one spike behind a small ball, while the matching upper bound uses q independent inflated Gaussian perturbations per round with streaming Cholesky updates and a conditional independent-copy charging argument.",
+  "keywords": [
+    "linear bandits",
+    "changing action sets",
+    "linear optimization oracle",
+    "Thompson sampling",
+    "minimax regret",
+    "oracle complexity"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/zxcipo753/hidden-changing-menu-linear-bandits",
+      "relation": "isSupplementedBy",
+      "scheme": "url"
+    }
+  ]
+}
