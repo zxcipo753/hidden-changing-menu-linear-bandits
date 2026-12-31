@@ -3,7 +3,9 @@
 \usepackage{lmodern}
 \usepackage[margin=1.1in]{geometry}
 \usepackage{amsmath,amssymb,amsthm,booktabs,microtype}
-\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\definecolor{inklink}{RGB}{20,42,64}
+\usepackage[colorlinks=true,linkcolor=inklink,citecolor=inklink,urlcolor=inklink]{hyperref}
 \hypersetup{
   pdftitle={The Price of a Linear Optimization Oracle for Hidden, Changing Action Sets},
   pdfauthor={Peiwei Wu and Qian Peng}
@@ -14,10 +16,6 @@
 \newtheorem{proposition}[theorem]{Proposition}
 \newtheorem{lemma}[theorem]{Lemma}
 \newtheorem{corollary}[theorem]{Corollary}
-\theoremstyle{definition}
-\newtheorem{definition}[theorem]{Definition}
-\theoremstyle{remark}
-\newtheorem*{remark}{Remark}
 
 \newcommand{\RR}{\mathbb{R}}
 \newcommand{\BB}{\mathbb{B}}
@@ -25,16 +23,14 @@
 \newcommand{\PP}{\Pr}
 \newcommand{\NN}{\mathcal{N}}
 \newcommand{\FF}{\mathcal{F}}
-\newcommand{\GG}{\mathcal{G}}
 \newcommand{\tr}{\operatorname{tr}}
 \newcommand{\argmax}{\operatorname*{arg\,max}}
 \newcommand{\conv}{\operatorname{conv}}
 \newcommand{\one}{\mathbf{1}}
-\newcommand{\code}[1]{\texttt{#1}}
 \newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:\nolinkurl{#1}}}
 \newcommand{\arxiv}[1]{\href{https://arxiv.org/abs/#1}{arXiv:#1}}
 
-\title{The Price of a Linear Optimization Oracle for Hidden, Changing Action Sets}
+\title{The Price of a Linear Optimization Oracle\\for Hidden, Changing Action Sets}
 \author{Peiwei Wu \and Qian Peng\thanks{Corresponding author. \href{mailto:qianpeng@student.unimelb.edu.au}{qianpeng@student.unimelb.edu.au}.}}
 \date{December 31, 2026}
 
@@ -42,288 +38,920 @@
 \maketitle
 
 \begin{abstract}
-We determine the minimax expected regret for linear bandits with hidden, changing convex action sets accessed solely through a linear optimization oracle under an adaptive total query budget \(B \ge T\), in dimension \(d \ge 2\) and horizon \(T \ge d^2\). Before each round's fresh randomness, the environment commits to a nonempty compact convex subset \(K_t\) of the closed Euclidean unit ball and a deterministic maximizing selector \(S_t\), possibly using previously played vectors and observed rewards; the learner probes directions, chooses one returned point \(x_t\), and receives a single conditional \(1\)-sub-Gaussian reward. For one call per round (\(B = T\)), the minimax regret is \(\widetilde\Theta(\min\{T, d^{3/2}\sqrt{T}\})\), excluding any uniform \(\widetilde O(d\sqrt{T})\) rate and giving \(\Omega(d^3/\sqrt{\log d})\) at \(T = d^3\) and linear regret at \(T = d^2\) for large \(d\). For general integer budgets \(B \ge T\) with \(q = \lfloor B/T \rfloor\), the minimax value satisfies \(\widetilde\Theta(\min\{T, d\sqrt{T}\sqrt{1 + d/\log(eq)}\})\) uniformly in \(B\) up to logarithms in \(T\), with explicit nonasymptotic constants and a finite-polytope variant losing at most a factor of \(2\). The lower bound builds a dynamic hidden-spike family whose conditional posterior whitening in an uncensored ball-only interaction masks the spike against all adaptive querying rules, while the upper bound uses \(q\) independent inflated Gaussian perturbations per round and an independent-copy charging proof.
+With one linear optimization call per round, we prove a three-way separation in minimax expected regret for hidden, changing action sets.
+At horizon \(T=d^3\), the rates up to logarithms are \(d^{5/2}\) for an oblivious class with a common known ellipsoid and one separated point, \(d^{11/4}\) for menus that may depend on past plays alone, and \(d^3\) for menus that may also use past rewards.
+The learner must play the oracle's reply. The resulting linear reward is public, and the conditionally \(1\)-sub-Gaussian noise kernel cannot inspect the learner's private memory.
+For every \(d\ge2\) and \(T\ge d^2\), the middle rate is
+\(\widetilde\Theta(\min\{\sqrt d\,T^{3/4},d^{5/4}\sqrt T\})\).
+In our lower bound the play on a rounded spike reveals the successful query direction, allowing the next menu to discard that component of the parameter.
+Our upper bound uses privately randomized reward labels to test and correct an estimate.
+A stopped likelihood comparison permits repeated use of a pilot sample.
+For the ellipsoid class the learner needs no knowledge of the separation scale.
+We also determine the reward-adaptive query tradeoff under either a pathwise cap or an expected budget on each instance.
 \end{abstract}
 
-\section{Introduction and main results}\label{sec:intro}
+\section{What the menu can learn from a play}\label{sec:intro}
 
-In linear bandits with changing action sets, a standard structural assumption is that the learner sees a full description of the round-\(t\) decision set \(K_t\) before choosing an action. Many large-scale or implicit convex formulations do not expose \(K_t\) directly, and instead provide only a linear optimization oracle returning an extreme point maximizing a queried direction. A natural question raised recently in the literature (for example, Gopalan~\cite{Gopalan2026}) asks whether one oracle call per round still permits \(\widetilde O(d\sqrt{T})\) minimax regret when the action set changes over time.
+Consider a ball with a single extra point \(v\) outside it. If the ball has radius \(r\), a linear optimization oracle can return the same answer as on the ball alone whenever \(u^\top v\le r\|u\|\). Many probes may reveal nothing about \(v\). Playing a decoy still gives the learner a reward observation, and a sequence of such observations can guide a later search. What can the environment infer about that search?
 
-A static geometric counterexample illustrates why single-call linear optimization over an unknown body differs sharply from observing the whole set. If \(K_t\) consists of a ball of radius \(\rho < 1\) merged with one unit vector \(v_t\) outside it, knowing the geometry exposes \(v_t\) immediately; by contrast, querying a linear optimization oracle reveals \(v_t\) only inside the narrow spherical cap \(\{u : \langle u, v_t\rangle > \rho\|u\|\}\). When \(K_t\) can move between rounds in response to past plays and noisy observations, this paper shows that a learner limited to polynomial oracle complexity cannot track the moving spike at the classical \(\widetilde O(d\sqrt{T})\) rate. Instead, one call per round suffers \(\widetilde\Theta(\min\{T, d^{3/2}\sqrt{T}\})\) regret, and reducing the extra \(\sqrt{d}\) penalty requires exponentially many calls per round in~\(d\).
+With one call the reply itself is public, since it must be played. For a sharp spike, many directions produce the same reply. Rounding the spike by adding a small ball makes the direction recoverable from a successful play. An environment that sees only plays can then remove the corresponding component of the unknown parameter from its next spike. Meanwhile, the learner can reserve observations for a later probe without letting them influence any intervening play. The balance between these two possibilities determines the intermediate rate.
 
-\subsection{Problem setup and information pattern}
-Let \(d \ge 2\) and \(T \ge d^2\) be integers. Write \(\BB\) for the closed Euclidean unit ball in \(\RR^d\) and \(h_K(u) = \max_{x \in K} \langle u, x \rangle\) for the support function of a nonempty compact set \(K \subset \RR^d\). All logarithms are natural.
+\subsection{Protocol and conditioning}\label{sec:model}
 
-An instance jointly fixes an unknown parameter \(\theta \in \BB\) and a sequence of measurable history maps specifying the round-\(t\) convex set and selector. Crucially, the same instance fixes both \(\theta\) and these history rules: in particular, the rules may hardwire \(\theta\) as a fixed vector while reading the public past consisting of previously played actions \(x_1, \dots, x_{t-1}\) and realized rewards \(Y_1, \dots, Y_{t-1}\). Before the learner's fresh randomness at round \(t \in \{1,\dots,T\}\), the environment commits to a nonempty compact convex set \(K_t \subseteq \BB\) and a deterministic maximizing selector
+Fix integers \(d\ge2\), \(T\ge d^2\), and \(B\ge T\). Write \(\BB\) for the closed Euclidean unit ball of \(\RR^d\), \(\|x\|_V^2=x^\top Vx\), and \(h_K(u)=\max_{x\in K}u^\top x\). All logarithms are natural unless a base is specified. An instance fixes an unknown \(\theta\in\BB\), measurable menu rules and reward kernels. Each rule may have \(\theta\) built into it. Before the learner draws fresh randomness in round \(t\), the rule commits to a nonempty compact convex \(K_t\subseteq\BB\) and a deterministic measurable selector
 \[
-S_t(u) \in \argmax_{x \in K_t} \langle u, x \rangle.
+ S_t(u)\in\argmax_{x\in K_t}u^\top x,\qquad h_t=h_{K_t}.
 \]
-No current query, current reward, or private learner coins enter \(K_t\) or \(S_t\). The learner receives no description of \(K_t\): it sends a query direction \(u_t \in \RR^d\), receives and plays \(x_t = S_t(u_t)\), and observes
+The learner sees only replies to its queries. It makes at least one call, may choose further directions and its stopping time adaptively, and plays one current reply \(x_t\). Past menus cannot be queried again. Computation, private memory and real arithmetic are unrestricted. The learner receives one reward and incurs regret measured against the best point in that round's menu,
 \[
-Y_t = \langle \theta, x_t \rangle + \xi_t.
-\]
-Conditional on the public past, the committed menu \(K_t\), and the chosen play \(x_t\), the noise \(\xi_t\) has mean zero and conditional moment generating function at most \(\exp(\lambda^2/2)\) for every \(\lambda \in \RR\). The realized regret after \(T\) rounds is
-\[
-R_T = \sum_{t=1}^T \bigl(h_{K_t}(\theta) - \langle \theta, x_t \rangle\bigr).
+ Y_t=x_t^\top\theta+\xi_t,\qquad
+ R_T=\sum_{t=1}^T\bigl(h_t(\theta)-x_t^\top\theta\bigr).
 \]
 
-\begin{theorem}[Single-call minimax regret]\label{thm:single}
-For one oracle call per round, the minimax expected regret---defined as the infimum over randomized learners of the supremum over valid instances \((\theta, \{(K_t, S_t)\}_{t=1}^T)\) of \(\EE R_T\)---satisfies
+\paragraph{Public and private information.}
+The public history consists of the played vectors and the \emph{raw} rewards. Unplayed replies, query directions, random allocations and rounded labels are private, though a play can reveal information about them. The three classes restrict the inputs to \emph{both} the menu rule and its selector.
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Value & Menu class & Permitted observations before round \(t\)\\
+\midrule
+\(O_B\) & Oblivious & None, the sequence is fixed at time zero\\
+\(A_B\) & Action-adaptive, reward-blind & \(x_1,\ldots,x_{t-1}\)\\
+\(D_B\) & Reward-adaptive & \((x_1,Y_1),\ldots,(x_{t-1},Y_{t-1})\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+Each value is the infimum over randomized learners of the supremum over fixed legal instances of \(\EE R_T\), with a pathwise cap of \(B\) calls in total. A superscript \({\rm exp}\) replaces this cap by almost sure termination and an expected total of at most \(B\) on \emph{each} legal instance. All our minimax lower bounds use independent standard Gaussian noise.
+
+\paragraph{Reward kernel.}
+In all three classes the noise law is a kernel of the public past, the committed menu and the play. It has mean zero and moment generating function at most \(\exp(\lambda^2/2)\) for every real \(\lambda\). The same kernel applies conditional on the learner's private past and current randomization up to the play. It may use earlier raw rewards even for an oblivious menu. This conditional specification matters in the one-call theorem. A moment bound obtained only after averaging over private memory would not justify deferring unused labels in Section~\ref{sec:labels}.
+
+\subsection{Three one-call rates}
+
+For the first rate we specify a geometric subclass of oblivious menus. Fix \(\kappa\ge1\). The learner knows a symmetric positive definite matrix \(F\) of operator norm at most one. Write
 \[
-\mathcal{R}_1(d, T) = \widetilde\Theta\!\left(\min\bigl\{T,\, d^{3/2}\sqrt{T}\bigr\}\right).
+ K_t=\conv(F\BB\cup\{v_t\}),\qquad z_t=F^{-1}v_t,\qquad \vartheta=F\theta.
 \]
-In particular, no uniform \(\widetilde O(d\sqrt{T})\) guarantee is possible: at \(T = d^3\), the lower bound below yields \(\Omega(d^3/\sqrt{\log d})\) against \(d\sqrt{T} = d^{5/2}\), and at \(T = d^2\) the minimax regret is already \(\Omega(T)\) for all sufficiently large~\(d\).
+The points \(v_t\in\BB\) are fixed in advance and may all differ. For a common, unknown \(g>0\) suppose
+\[
+ \|\vartheta\|\le g/2,\qquad g\le\vartheta^\top z_t\le\kappa g,\qquad
+ \|z_t\|^2\le\frac{d-1}{20\log(2T)}.
+\]
+Write \(E_T(\kappa)\) for this class's one-call minimax value when the learner knows \(F\). Nonemptiness requires \(d-1\ge80\log(2T)\), since \(\|z_t\|\ge2\). This condition also suffices, as the example in Section~\ref{sec:ellipsoid} shows.
+
+\begin{theorem}[One call per round]\label{thm:single}
+Assume the reward kernel of Section~\ref{sec:model} is unchanged upon conditioning on the learner's private memory and randomization up to the play. Then the minimax expected regrets satisfy
+\begin{equation}\label{eq:rates}
+\begin{aligned}
+ E_T(\kappa)&=\widetilde\Theta_\kappa(d\sqrt T)
+      &&\text{when the class is nonempty},\\
+ A_T&=\widetilde\Theta\!\left(\min\{\sqrt d\,T^{3/4},d^{5/4}\sqrt T\}\right),\\
+ D_T&=\widetilde\Theta\!\left(\min\{T,d^{3/2}\sqrt T\}\right).
+\end{aligned}
+\end{equation}
+Tildes suppress only powers of \(\log(2T)\). The same statements hold under an expected total budget \(T\) on each instance.
 \end{theorem}
 
-To isolate the precise cost of oracle access, we consider a more general adaptive budget model. Allow up to \(B \ge T\) oracle calls in total across the \(T\) rounds, with at least one call per round. Within each round \(t\), the learner may adaptively decide when to stop probing and which directions to send to the fixed committed selector \(S_t\); it then plays any single reply returned during round \(t\) and observes one scalar reward \(Y_t\) for that played vector. The total call budget \(B\) is an integer and is enforced pathwise. Let \(\mathcal{V}_B = \mathcal{V}_B(d, T)\) denote the resulting minimax expected regret, so that \(\mathcal{V}_T = \mathcal{R}_1(d, T)\).
+At \(T=d^3\) the two terms defining the rate for \(A_T\) coincide. For large \(d\) the three values have distinct exponents \(5/2,11/4,3\) in \(d\), respectively. At \(T=d^2\) the two adaptive classes both incur linear regret for sufficiently large \(d\). The first line of~\eqref{eq:rates} uses the common ellipsoid and the separation inequalities. The value \(O_T\) for \emph{all} oblivious sequences is bounded below by \(c d\sqrt T\) and above by \(A_T\). We do not identify its exponent in general.
 
-\begin{theorem}[Adaptive-budget minimax tradeoff]\label{thm:budget}
-For integers \(d \ge 2\), \(T \ge d^2\), and \(B \ge T\), define
+\subsection{Additional queries}
+
+Let \(q=\lfloor B/T\rfloor\), \(\ell=\log(eq)\), and put
 \[
-\rho = \sqrt{1 - (128B)^{-2/(d-1)}}, \qquad q = \lfloor B/T \rfloor, \qquad
-L = \log(eq), \qquad H = d\log(1 + T/d).
+ k=B-T,\qquad r_0(B)=32\sqrt{\frac{\log(256B)}{d}},\qquad
+ R_0=\max\{r_0(B),d/\sqrt T\}.
 \]
-With \(\bar\Phi\) denoting the standard Gaussian upper tail, set
+Throughout, \(c,C\) denote positive absolute constants that may change between occurrences.
+
+\begin{theorem}[Total query budgets]\label{thm:budget}
+Uniformly in \(B\), the following bounds hold.
 \[
-p_0 = 1 - \exp(-\bar\Phi(1)), \qquad
-\beta = 1 + \sqrt{H + 2\log T}, \qquad
-D = \sqrt{2 + \frac{8\log q + 4d\log 2}{L}}.
+\begin{aligned}
+ c d\sqrt T\ \le\ O_B\ \le\ A_B
+ &\le \widetilde O\!\left(\min\left\{\sqrt d\,T^{3/4},\
+ d^{5/4}\sqrt T,\ d\sqrt T\sqrt{1+d/\ell}\right\}\right),\\
+ A_B &\ge c d\sqrt T
+ \left(1+\min\left\{\frac1{\sqrt{R_0}},\frac1{R_0\sqrt{1+k}}\right\}\right),\\
+ D_B &=\widetilde\Theta\!\left(\min\left\{T,\ d\sqrt T\sqrt{1+d/\ell}\right\}\right).
+\end{aligned}
 \]
-Then the minimax expected regret satisfies
-\begin{equation}\label{eq:bounds}
-\frac{T}{32}\min\!\left\{1,\, \frac{d}{\rho\sqrt{T}}\right\}
-\;\le\; \mathcal{V}_B \;\le\;
-\min\!\left\{2T,\, 2 + \frac{3\beta D}{p_0}\sqrt{2TH}\right\}.
-\end{equation}
-The lower bound holds even under independent standard normal noise \(\xi_t \sim \NN(0,1)\), and even if the learner is permitted to play any convex combination of the replies obtained in that round. The upper bound is achieved using \(q\) nonadaptive calls per round, playing the sole returned vector when \(q = 1\).
+The same rates and inequalities, up to absolute constants, hold under the expected budget convention. The finite bounds for the reward-adaptive class are given in Section~\ref{sec:batch}.
 \end{theorem}
 
-Theorem~\ref{thm:budget} immediately yields Theorem~\ref{thm:single} and captures the entire budget spectrum uniformly in \(B\) up to logarithmic factors in \(T\). Indeed, using \(1 - e^{-z} \le \min\{1, z\}\),
-\[
-\rho^{-1} \ge \max\!\left\{1,\, \sqrt{\frac{d-1}{2\log(128B)}}\right\}.
-\]
-Since \(q \le B/T < q+1 \le 2q\), we have \(\log(128B) \le \log(256T) + \log q \le L \log(256T)\). Using \(d \le 2(d-1)\) for \(d \ge 2\), it follows that \(1 + d/L \le 5\rho^{-2}\log(256T)\), while \(D^2 \le 10 + 4d/L\) and \(\beta\sqrt{H} = O(d\log T)\). Consequently,~\eqref{eq:bounds} determines the minimax value uniformly over all \(B \ge T\) up to powers of \(\log T\):
-\[
-\mathcal{V}_B = \widetilde\Theta\!\left(\min\left\{T,\, d\sqrt{T}\sqrt{1 + \frac{d}{\log(eq)}}\right\}\right).
-\]
-Polynomially many queries in \(d\) and \(T\) remain on the single-call \(\widetilde\Theta(\min\{T, d^{3/2}\sqrt{T}\})\) curve up to logarithmic factors, whereas \(\log q \ge d\) restores the full-information \(\widetilde O(d\sqrt{T})\) rate at the price of exponential oracle complexity.
+In particular the order of \(A_T\) persists for \(k\le c\min\{\sqrt{d/\log(2T)},\sqrt T/d\}\). When \(\ell\ge d\) all three general classes have order \(d\sqrt T\) up to logarithms. Between these regimes we give bounds for \(O_B,A_B\) without asserting that they match.
 
-\section{Lower bound via dynamic conditional hiding}\label{sec:lower}
+\subsection{Relation to earlier results}\label{sec:prior}
 
-To explain the construction, recall why a decoy ball of radius \(\rho\) can hide a unit spike \(v\). A query vector reveals \(v\) only when it falls inside a spherical cap of cosine radius \(\rho\). Freezing a single hidden spike along \(\theta\) would fail, because noisy rewards on the decoy ball gradually inform the learner about \(\theta\), allowing subsequent probes to target the spike. Instead, our lower bound aligns the hidden spike \(v_t\) with the standardized \emph{remaining posterior estimation error} of \(\theta\) computed along the public history. In an auxiliary experiment where the oracle answers solely from the decoy ball, the conditional direction of \(v_t\) remains uniform on the sphere even as the played points accumulate signal about \(\theta\), while retaining a large expected inner product with \(\theta\).
+The reward-adaptive pathwise tradeoff, its one-call specialization, the moving spike based on posterior whitening and the Gaussian batch policy are the previously established reward-adaptive results. We give their proofs in Section~\ref{sec:batch} and extend the lower bound by integrating the cost of truncation under the expected budget. The main new issue is the middle line of~\eqref{eq:rates}. Its lower bound cannot use a posterior mean computed from rewards. Its upper bound must control how much the changing menus learn about estimates that the learner reuses.
 
-Two complementary scale mechanisms govern this tradeoff. Masking a unit spike against up to \(B\) queries requires \(\rho\) of order \(\sqrt{(\log B)/d}\) whenever \(\log B \ll d\). Simultaneously, keeping substantial posterior uncertainty about a parameter of typical Euclidean norm \(s\) requires \(T\rho^2\) to remain small relative to \(d^2/s^2\), the trace of the initial Gaussian precision. Coupling the two experiments pathwise at the level of returned points ensures that even a single missed query leaks no information about~\(v_t\).
+Gopalan~\cite[Sections~4--5 and Lemma~2]{Gopalan2026} studies one-call randomized algorithms on a known, fixed compact convex set. His fixed sampling mean permits a conditional Gaussian comparison within a stage. In our problem the menu can change immediately after a play. The estimates in Sections~\ref{sec:short} and~\ref{sec:pilot} use reserved labels and a comparison process in which the pilot cancels from the query law. We address the changing-set question under a hidden oracle interface. Algorithms that see the current set before acting have different information.
 
-Classical convex geometry lower bounds for optimization oracles by Brieden, Gritzmann, Kannan, Klee, Lov\'asz, and Simonovits~\cite[Section~2.C, Theorem~2.4, pp.~77--78]{BGKLS2001} couple a randomized optimizer on a ball with its convex hull bearing antipodal spikes using shared random coins and spherical-cap detection bounds centered at ball queries, though their body and static diameter objective remain fixed throughout. In an online swap-regret saddle setting, Wu and Peng~\cite[lines~356--389]{WuPengSwap} preserve legal replies along a base transcript while counting added target points revealed per call for a single saddle computation. More closely in a sequential setting, Agrawal~\cite[Sections~4.1 and~5.3, Theorem~2, step~1]{Agrawal2026Bellman} couples an all-ball reference interaction with common private randomness to the true run up to the first differing reply in linear Bellman-completeness RL; in that construction, however, the reference interaction is independent of the secret parameter across multistage transitions with large value norms. Here the hidden parameter \(\theta\) drives the reference rewards at every step inside the unit ball, so conditional whitening and the trace inequality on triangular precision factors are essential to keep the hidden spike uniformly invisible while maintaining linear value per step.
+Jin~\cite[Sections~3 and~5, equation~(5.2) and Appendices~B--C]{Jin2026} studies displayed finite menus, uses a posterior-error direction in a lower bound, and scales repairs by reciprocal leverage. Our normalized correction in Section~\ref{sec:gain} shares this geometry. Here the learner must elicit the vector for a correction from its only query and must play that vector. Hamidi and Bayati~\cite[Section~3.1]{HamidiBayati2020} orient actions using estimation error to analyze the failure of a particular sampler. Our lower bounds quantify over every learner.
 
-\subsection{A family of deterministic menu rules}
-Fix parameters
+The oracle reduction of van Erven et al.~\cite{vanErven2026Arxiv} uses i.i.d.\ action sets and access to a sample of sets. Zhu et al.~\cite{Zhu2022} use repeated calls to construct exploration distributions. Wei~\cite[Theorem~13]{Wei2026} also obtains a \(d^{5/4}\sqrt T\) term with a barycentric spanner, for adversarial affine rewards on a fixed set with a fixed comparator and geometric resampling. In our setting the objective is fixed, the hidden feasible set varies and the comparator is optimized anew each round.
+
+Other distinct comparisons include the Bayesian bound for ordinary Thompson sampling with a true prior and i.i.d.\ contexts in D'Ambrosio~\cite[Theorem~3]{DAmbrosio2026}, the fixed-ball failure of uninflated Gaussian sampling in Demin~\cite[Theorem~1.1]{Demin2026}, and the fixed-set computational guarantees for adversarial rewards in Agrawal~\cite{Agrawal2026Adversarial}. Our upper bounds are uniform over fixed instances. The priors in the lower bounds serve only to locate hard instances.
+
+\section{An oblivious benchmark with a common ellipsoid}\label{sec:ellipsoid}
+
+The unit-ball benchmark goes back to the classical sphere model of Rusmevichientong and Tsitsiklis~\cite[Section~2]{RT2010}. A ball alone need not belong to the separated class in Section~\ref{sec:intro}. We give an information estimate that works both for the ball and for a ball hiding one extra point.
+
+\subsection{How much a ball transcript reveals}
+
+Let \(\varepsilon\) have independent fair sign coordinates, \(b=\varepsilon/\sqrt d\) and \(\theta=g b\). In a reference experiment all menus are \(r\BB\) with a fixed radial selector, returning \(re_1\) at zero. Let \(Z\) contain the private seed and the transcript through time \(T\). Conditional on the seed, queries, replies and plays introduce no likelihood factors beyond the Gaussian rewards. In particular
 \[
-s = \frac{1}{8}\min\!\left\{1,\, \frac{d}{\rho\sqrt{T}}\right\}, \qquad
-a = \frac{s}{\sqrt{d}}, \qquad
-\gamma = \frac{s^2 \rho^2 T}{d^2} \le \frac{1}{64}.
+ I(\varepsilon;Z)
+ \le \sum_{i=1}^d I(\varepsilon_i;Z\mid\varepsilon_{-i})
+ \le \frac{g^2}{2d}\,\EE\sum_{t=1}^T\|x_t\|^2
+ \le \frac{g^2Tr^2}{2d}.
 \]
-For each fixed vector \(b \in \BB\), set \(\theta = b\) and hardwire the same vector \(b\) into the following measurable history maps. Prior to round \(t\), using only the public past \((x_i, Y_i)_{i<t}\), form
+Here \(I\) denotes mutual information in nats. The first inequality follows from the chain rule and independence of the signs. For the second, fix the other signs and compare the two conditional transcript laws to the same Gaussian reward model with coordinate \(i\) of the parameter set to zero. The average relative entropy to any common law dominates the mutual information by the relative entropy chain rule. The conditional divergence at time \(t\) is \(g^2x_{ti}^2/(2d)\), even with adaptive actions. There is no bound on the number of queries in this calculation.
+
+For \(r=1\) and \(g=d/(8\sqrt T)\), write \(m_i=\EE[\varepsilon_i\mid Z]\). Binary relative entropy to a fair coin is at least \(m_i^2/2\), by the lower bound \(4\) on its second derivative in the success probability. Thus
 \[
-P_t = a^{-2} I + \sum_{i<t} x_i x_i^\top = C_t^\top C_t, \qquad
-m_t = P_t^{-1} \sum_{i<t} x_i Y_i,
+ \sum_i\EE m_i^2\le 2\sum_i I(\varepsilon_i;Z)\le 2 I(\varepsilon;Z).
 \]
-where \(C_t\) is the unique upper-triangular Cholesky factor with strictly positive diagonal. Define the standardized residual and normalized spike direction
+As \(x_t\) is \(Z\)-measurable, \(\EE b^\top x_t\le(2 I(\varepsilon;Z)/d)^{1/2}\le1/8\).
+The comparator earns \(g\). Averaging therefore gives the common lower bound \(c d\sqrt T\) for every budget, even if the ball is revealed.
+
+\begin{proposition}[A separated point can be hard to find]\label{prop:elllower}
+If \(d-1\ge80\log(2T)\), then \(E_T(\kappa)\ge c d\sqrt T\), even with \(F=I/2\), a constant point and known \(g\).
+\end{proposition}
+\begin{proof}
+Take the preceding sign prior with \(g=d/(8\sqrt T)\) and add \(v_t=b\) to the half-radius ball in every round, breaking ties in favor of the ball. Then \(\|\vartheta\|=g/2\), \(z_t=2b\) and \(\vartheta^\top z_t=g\), so all the hypotheses hold. In the ball-only transcript with \(r=1/2\), let \(E\) be the event that one of its \(T\) query directions \(f\), normalized when nonzero, satisfies \(b^\top f>1/2\). Zero queries never win. Under the product law of \(\varepsilon\) and \(Z\), the directions are fixed given \(Z\). From \(\cosh x\le e^{x^2/2}\) and a union bound, the product probability is at most
 \[
-z_t = C_t(b - m_t), \qquad v_t = \frac{z_t}{\|z_t\|}, \qquad
-K_t = \conv\bigl(\rho\BB \cup \{v_t\}\bigr),
+ T e^{-d/8}\le e^{-9d/80}.
 \]
-taking \(v_t = e_1\) when \(z_t = 0\). Writing \(A(u) = \rho u / \|u\|\) for \(u \ne 0\) and \(A(0) = \rho e_1\), define the deterministic selector
-\begin{equation}\label{eq:selector}
-S_t(u) =
-\begin{cases}
-v_t & \text{if } \langle u, v_t \rangle > \rho \|u\|,\\
-A(u) & \text{otherwise.}
-\end{cases}
+For an event of product probability at most \(e^{-a}\), grouping the joint and product laws on the event and its complement gives \(I\ge a\PP(E)-\log 2\), since binary entropy is at most \(\log 2\). Here \(I\le d/512\), hence
+\(\PP(E)\le(d/512+\log 2)/(9d/80)<1/4\) in the stated range.
+With the same seed and noises the two runs agree until the first win. On \(E^c\) each actual play loses at least \(g/2\). Averaging fixes a sign vector with the asserted risk.
+\end{proof}
+
+\subsection{Exploration in rotated bases}
+
+\begin{proposition}[Unknown separation]\label{prop:ellupper}
+One call per round suffices on the common-ellipsoid class to obtain
+\[
+ \EE R_T\le C_\kappa\left(1+\min\{Tg,d^2\log(2T)/g\}\right)
+ \le C'_\kappa d\sqrt{T\log(2T)}
+\]
+without knowing \(g\).
+\end{proposition}
+\begin{proof}
+At \(F^{-1}f\) the two support scores are \(\|f\|\) and \(z_t^\top f\). The point \(v_t\) is uniquely optimal for \(\theta\) and every play costs at most \((\kappa+1)g\). Also \(g\le1\). Explore in whole blocks of \(d\) rounds, drawing a fresh uniformly rotated orthonormal basis at each block start and querying its vectors \(f\) in order via \(F^{-1}f\).
+
+For a uniform sphere direction \(f\), fixed unit vector \(w\), and \(0<r<1\), write \(f=G/\|G\|\) using a standard Gaussian. Conditioning on the perpendicular coordinates gives
+\[
+ \PP(w^\top f>r)
+ =\EE\bar\Phi\left(\frac{r(\sum_{i=2}^d G_i^2)^{1/2}}{\sqrt{1-r^2}}\right)
+ \le \tfrac12(1-r^2)^{(d-1)/2}.
+\]
+Here \(\bar\Phi\) is the standard normal upper tail. Translating the integral gives \(\bar\Phi(y)\le e^{-y^2/2}/2\) for \(y\ge0\), and \(\EE e^{-u G_i^2/2}=(1+u)^{-1/2}\). At a block start each basis vector is marginally uniform and the next menus are fixed. Taking \(r=1/\|z_t\|\), a union bound over exploration gives a probability at most \(T(2T)^{-10}\) of any discovery. Ties have probability zero. We may thus analyze a reference run forcing the decoy \(Ff\) only during exploration, keeping the actual menu in the reward kernel and coupling up to the first discrepancy.
+
+After \(n\) exploration rounds in complete blocks form
+\[
+ u_n=\frac dn\sum_{\rm exploration} f_tY_t,\qquad
+ n_* = d\left\lceil C_0d\log(2T)/g^2\right\rceil.
+\]
+In the reference run each complete block contributes exactly \(\vartheta\) to the unscaled signal sum. For a fixed vector \(a\), the noise in one unscaled block has variance proxy \(\sum_{\rm block}(a^\top f_t)^2=\|a\|^2\) by iterating the conditional moment bounds given the block start and basis. Hence \(a^\top(u_n-\vartheta)\) has proxy \(d\|a\|^2/n\). For \(n\ge n_*\), taking the coordinate thresholds \(g/(8\sqrt d)\) and the thresholds \(g/8\) in the \(T\) directions \(z_t\) gives
+\[
+ \|u_n-\vartheta\|\le g/8,\qquad
+ \max_{t\le T}|z_t^\top(u_n-\vartheta)|\le g/8 .
+\]
+The failure probability at each fixed block count is bounded by
+\[
+ 2d\exp\left(-\frac{ng^2}{128d^2}\right)
+ +2T\exp\left(-\frac{ng^2}{128d\max_t\|z_t\|^2}\right).
+\]
+With \(C_0\) sufficiently large the bounds hold at all required prefixes except with probability \(T^{-3}\). If \(g\) is known and \(n_*\le T\), using \(F^{-1}u_{n_*}\) thereafter always wins on this event, since \(z_t^\top u_{n_*}\ge7g/8>5g/8\ge\|u_{n_*}\|\).
+
+For unknown \(g\), after a cumulative \(1,2,4,\ldots\) exploration blocks, try \(F^{-1}(u_n+\zeta)\) repeatedly. Use a fresh uniform \(\zeta\) on the ball of radius \(T^{-3}/\sqrt d\) each time. At the first trial with \(\|F^{-1}x_t\|\le1\), resume exploration to the next doubling. A tie lies on a null cone since \(\|z_t\|>1\). Every trial returning outside the ellipsoid therefore plays \(v_t\), and at most one trial per stage costs regret. The perturbation changes either score by at most \(T^{-3}\). Once \(n\ge n_*\) fits in the horizon, \(g\ge d/\sqrt T\) gives ample margin.
+
+The moment calculation at a fixed block count remains valid with these random starting times. Between blocks condition on the entire past, including trials. Complete a last partial block after the horizon using its remaining directions with zero noise, and pad with fresh full blocks and zero noise if necessary. Iteration then applies at every prescribed block count without conditioning on reaching it. This also justifies the union bound over doubling times. On success at most \(\min\{T,2n_*+d\}\) exploration plays and \(O(\log(2T))\) costly trials occur. The trivial \(Tg\) bound always applies up to a constant. Charging the exceptional events at most \(2T\) and taking the geometric mean of the two cost bounds proves the proposition.
+\end{proof}
+
+\section{Removing successful directions without seeing rewards}\label{sec:rounded}
+
+A fixed spike can be found once the learner has a moderately correlated estimate. We let each public success change the next menu. Two costs then compete. On an unflagged round in which the learner plays the first winning reply, the squared projection of the parameter direction onto the revealed span grows by at least \(r^2/(4\alpha^2)\). Each disclosed center can convey information of order \(d\alpha^2\). Balancing the resulting total with \(d\) suggests \(\alpha^4\) of order \(r^2\). An extra call can reveal a center without a corresponding increase in projection, which requires separate accounting.
+
+\begin{proposition}[Rounded spikes]\label{prop:rounded}
+Let \(r\ge r_0(B)\), \(k=B-T\) and
+\[
+ \alpha=c_0\min\{\sqrt r,(1+k)^{-1/2}\},\qquad
+ s_0=\min\{1,d/(r\sqrt T)\},\qquad s=c_1s_0 .
+\]
+For \(c_0=10^{-2}\), \(c_1=10^{-5}\), if \(r\le1/8\) and \(\alpha\ge32r\), then
+\begin{equation}\label{eq:rounded}
+ A_B\ge s\alpha T/10 .
 \end{equation}
-The support value of \(K_t\) along \(u\) equals \(\max\{\rho\|u\|, \langle u, v_t\rangle\}\), so \(S_t(u) \in \argmax_{x \in K_t}\langle u, x\rangle\). Every tie, including \(u = 0\), resolves to the ball reply \(A(u)\). Crucially, these maps are Borel measurable, well defined both before and after any spike discovery, and depend on no current query or private learner seed---only the fixed vector \(b\) and past pairs \((x_i, Y_i)_{i<t}\) enter the commitment.
+In fact, against any learner a distribution on legal instances gives \(R_T\ge s\alpha T/4\) with probability at least \(2/3\).
+\end{proposition}
 
-\subsection{Uncensored reference history and conditional Gaussian law}
-Fix an arbitrary randomized learner. For the analysis, draw \(b \sim \NN(0, a^2 I)\) independently of the learner's entire private seed and of independent reward noises \(\xi_1,\dots,\xi_T \sim \NN(0,1)\), extending the formulas in Section~2.1 to all \(b \in \RR^d\). Mass outside \(\BB\) will be excised explicitly in Section~2.5.
+\subsection{The menus and the first winning query}
 
-Consider a coupled \emph{reference experiment} running the same learner on the same private seed and noise sequence, except that every oracle call returns the pure-ball reply \(A(u)\) regardless of \(v_t\). Denote the resulting reference plays by \(X_t\), rewards by \(Y_t = \langle b, X_t\rangle + \xi_t\), and precision, Cholesky, mean, residual, and spike objects evaluated on \((X_i, Y_i)_{i<t}\) by \(P_t, C_t, m_t, z_t, v_t\).
+Choose \(b\) uniformly on the unit sphere, put \(\theta=sb\), and draw independent \(G_t\sim\NN(0,I)\) before play. A subspace \(M\) initially equals \(\{0\}\). At the start of a round set
+\[
+ a_t=(I-\Pi_M)b,\qquad v_t=\alpha a_t+\frac{G_t}{4\sqrt d},\qquad
+ K_t=\conv\bigl(r\BB\cup(v_t+\eta\BB)\bigr),\qquad \eta=r/8 ,
+\]
+where \(\Pi_M\) denotes orthogonal projection. For the legal rule replace the Gaussian summand by zero if \(\|G_t\|>2\sqrt d\). Thus \(K_t\subseteq\BB\). At \(u\ne0\) write \(f=u/\|u\|\). A strict win \(v_t^\top f+\eta>r\) returns \(v_t+\eta f\), otherwise return \(rf\). At zero return \(re_1\). A strict winner lies outside \(r\BB\) by its projection on \(f\). If the play lies outside, recover \(f=(x_t-v_t)/\eta\) and adjoin it to \(M\). Skip invalid updates on inconsistent histories. These are measurable rules of plays alone once \(b\) and the Gaussian sequence are fixed.
 
-Let \(\FF_t\) denote the \(\sigma\)-field generated by the learner's complete private seed together with the reference queries, replies, plays, and rewards prior to round \(t\). Because the pure-ball replies \(A(u)\) are fixed deterministic functions of the queries and no intermediate reward occurs during round~\(t\), induction within the round shows that the entire sequence of round-\(t\) reference queries, its query count \(N_t\), and the chosen reference play \(X_t\) (or any convex combination of round-\(t\) replies) are \(\FF_t\)-measurable. Since the pure ball is a legal convex body in \(\BB\), the learner's pathwise budget constraint gives \(\|X_t\| \le \rho\) and \(\sum_{t=1}^T N_t \le B\) identically.
+For the analysis use untruncated centers. Given the seed, past and \(b\), first list the queries that pure decoy replies would elicit this round. Cap even off-model transcripts at the budget, reserving one call per remaining round. The list has length at most \(B\) and is fixed before the current \(G_t\). Flag a round if \(\|G_t\|>2\sqrt d\) or if
+\[
+ |G_t^\top f|/(4\sqrt d)>r/8
+\]
+for any nonzero normalized direction on this entire decoy list. Conditioning before \(G_t\), Gaussian tails and the square moment generating function give a probability of any flag at most
+\[
+ T e^{-d(3-\log4)/2}+2TB e^{-dr^2/8}.
+\]
+The actual list agrees up to the first win. Later queries may use the center and need not obey the projection bound.
 
-\begin{lemma}\label{lem:posterior}
-Conditional on the reference history \(\FF_t\),
-\begin{equation}\label{eq:posterior}
-b \sim \NN(m_t, P_t^{-1}), \qquad z_t \sim \NN(0, I), \qquad b = m_t + C_t^{-1} z_t.
+On an unflagged round where the first winning reply is played, \(a_t^\top f\ge r/(2\alpha)\). The increase in \(\|\Pi_M b\|^2\) is
+\[
+ (a_t^\top f)^2/\|(I-\Pi_M)f\|^2\ge r^2/(4\alpha^2).
+\]
+If a first win occurs but a different reply is played, charge the round to one of the \(k\) extra calls. Thus on the absence of flags, at most \(n=\lfloor4\alpha^2/r^2\rfloor+k\) rounds have a win.
+
+In the analytical experiment reveal the center to the analyst at each first win, then continue normally. Just before revealing a possible \((n+1)\)st center, record the first winning index, abort the disclosures and give only decoy replies from that query onward, freezing \(M\). No flag is used for stopping. On the absence of flags there is no abort and the experiment agrees with the legal one. This construction bounds the number of disclosures on every analytical path without conditioning a Gaussian on a miss.
+
+\subsection{Information in indices, centers and rewards}
+
+Let \(Z\) consist of the seed, first winning indices (including no-win and abort indications), disclosed centers and rewards. The seed reproduces each decoy prefix. A disclosed center then determines all subsequent replies in the round. Thus \(Z\) determines the plays and the final \(M\) without knowledge of \(b\).
+
+\begin{lemma}\label{lem:information}
+For any \(C_0>0\), the analytical experiment satisfies
+\begin{equation}\label{eq:information}
+\begin{aligned}
+ I(b;Z)\le{}&1+(n+1)\log(2TB)
+       +n\bigl(8d\alpha^2+4\alpha\sqrt{2d\log(2T)}\bigr)\\
+ &+\tfrac12 C_0 d c_1^2+(d^2+5n)/(2C_0d).
+\end{aligned}
 \end{equation}
 \end{lemma}
 \begin{proof}
-Observe that \(\FF_t\) excludes both earlier hidden directions \(v_i\) and any censoring or miss indicators. With the learner's seed fixed, each \(X_i\) is determined before \(Y_i\) solely from past observations. Under independent \(\NN(0,1)\) noise, the conditional density of \((Y_1,\dots,Y_{t-1})\) given \(b\) has likelihood proportional to \(\exp\bigl(-\tfrac{1}{2}\sum_{i<t}(Y_i - \langle b, X_i\rangle)^2\bigr)\), with no \(b\)-dependent factor from the actions \(X_i\). Multiplying by the \(\NN(0, a^2 I)\) prior density and completing the square yields precision \(P_t\) and mean \(m_t\). Since \(P_t = C_t^\top C_t\), \(z_t = C_t(b - m_t)\) has conditional mean zero and covariance \(C_t P_t^{-1} C_t^\top = I\).
+Compare with a law \(Q\) independent of \(b\), with the same seed distribution. Until abort its index law gives mass \(1-1/(2T)\) to no win and \(1/(2TB)\) to each of \(B\) possible indices. It uses arbitrary fixed continuations on inconsistent records. At a disclosure the reference center is centered Gaussian with covariance \(I/(16d)\). After abort both index laws give only no-win symbols. Reference rewards use one common Gaussian regression parameter with prior \(\NN(0,I/\lambda)\), \(\lambda=C_0d/s_0^2\), integrated out sequentially.
+
+The total no-win log cost is at most one, and at most \(n+1\) indices are charged. At a disclosed win the joint density of index and center is the original shifted density times an indicator. The Gaussian part of the log likelihood ratio is bounded above by
+\[
+ 8d\alpha^2\|a_t\|^2+4\sqrt d\,\alpha G_t^\top a_t
+ \le 8d\alpha^2+4\sqrt d\,\alpha |G_t^\top a_t|.
+\]
+The predictable projections satisfy \(\EE\max_t|G_t^\top a_t|\le\sqrt{2\log(2T)}\) by the exponential moment bound, so selection of winning times creates no independence assumption.
+
+For \(V_x=\sum_t x_tx_t^\top\), completing the square gives the reward log ratio
+\[
+ \frac12\log\det(I+V_x/\lambda)
+ +\frac12\left(\min_u\left\{\lambda\|u\|^2+\sum_t(Y_t-x_t^\top u)^2\right\}
+       -\sum_t(Y_t-x_t^\top sb)^2\right).
+\]
+Indeed the reference predictive densities telescope as ratios of consecutive Gaussian integrals along the observed path. This identity holds for the adaptive design. Evaluating the minimum at \(sb\) bounds the second term by \(\lambda s^2/2\). Even without truncation,
+\[
+ \|x_t\|^2\le r^2+\one_{\{\text{disclosure at }t\}}(2+\|G_t\|^2/d),\qquad
+ \EE\max_t\|G_t\|^2/d\le 2\log2+4\log(T)/d<3 ,
+\]
+where the latter follows by taking the Gaussian square moment at \(1/4\) and using \(dr^2\ge1024\log(256B)\). Therefore \(\EE\tr V_x\le Tr^2+5n\). Use \(\log(1+u)\le u\) and \(s_0^2Tr^2\le d^2\). Adding the costs gives~\eqref{eq:information} since \(\EE_b D(P_{Z\mid b}\|Q)=I(b;Z)+D(P_Z\|Q)\).
 \end{proof}
-Notably, Lemma~\ref{lem:posterior} never conditions on the event that real-world queries miss \(v_t\) and makes no claim about the posterior in the real experiment after a discovery.
 
-\subsection{Bounding the chance of transcript divergence}
-For a standard Gaussian vector \(G \sim \NN(0, I)\) in \(\RR^d\) and any fixed unit vector \(w \in \RR^d\), rotational invariance and coordinate independence give
-\begin{equation}\label{eq:cap}
-\PP\!\left\{\left\langle w, \frac{G}{\|G\|} \right\rangle > \rho\right\}
-= \EE\,\bar\Phi\!\left(\frac{\rho\sqrt{\sum_{i=2}^d G_i^2}}{\sqrt{1-\rho^2}}\right)
-\le \frac{1}{2}(1-\rho^2)^{(d-1)/2}
-= \frac{1}{256B}.
+\subsection{From the remaining projection to regret}
+
+\begin{proof}[Proof of Proposition~\ref{prop:rounded}]
+Under the product law of \(b\) and \(Z\), the span \(M\) is fixed given \(Z\) and has dimension at most \(n\). For \(n\le d/32\) we have
+\[
+ \PP_{\rm prod}\{\|\Pi_M b\|^2\ge1/2\}
+ \le 2^{n/2}(3/2)^{-(d-n)/2}\le e^{-d/8}.
+\]
+Represent \(b\) by a normalized Gaussian and apply Markov's inequality to the exponential of one quarter of the difference between the inside and outside squared lengths. Binary grouping as in Proposition~\ref{prop:elllower} bounds the joint probability by \(8(I(b;Z)+\log2)/d\).
+
+To check the constants, \(n\alpha^2\le4c_0^4+c_0^2\), while \(d\alpha^2\ge32^4\log(256B)\). In particular \(n/d<1/32\). Also \(\log(2TB)\le 2dr^2/1024\) and \(4\alpha\sqrt{2d\log(2T)}\le d\alpha^2\). Substituting in~\eqref{eq:information} with \(C_0=10^4\) gives \((I(b;Z)+\log2)/d<1/64\).
+Exclude the flags and also any \(|G_t^\top b|/(4\sqrt d)>r/8\), the latter costing at most \(2Te^{-dr^2/8}\). The remaining event with final projection below \(1/2\) has probability at least \(2/3\).
+
+There the comparator is worth at least \(s(\alpha/2-r/8)\) each round because \(b^\top a_t=\|a_t\|^2\ge1/2\). At least \(T-n\) plays have mean at most \(sr\). All gaps are nonnegative, so the total is at least \(s\alpha T/4\). The legal and analytical runs coincide on this event. Averaging over \(b\) and the pre-drawn sequence proves~\eqref{eq:rounded}.
+\end{proof}
+
+Taking \(r=R_0\) gives \(sT=c_1d\sqrt T/r\) and the extra term in Theorem~\ref{thm:budget}. If \(r>1/8\) that term is at most a constant times the common lower bound. If \(\alpha<32r\), its multiplier is below \(32/c_0\), with the same conclusion. When \(k=0\),
+\[
+ \frac{d\sqrt T}{\sqrt{R_0}}=
+ \min\left\{\sqrt d\,T^{3/4},\,\frac{d\sqrt T}{\sqrt{r_0(T)}}\right\}.
+\]
+Choosing a radius larger than the cap threshold is essential at short horizons. For \(k=O(1/R_0)\) the second term in the minimum in Theorem~\ref{thm:budget} loses at most a constant relative to the first when \(R_0\le1\). This yields the claimed small-extra-budget range. This argument requires a single played reply.
+
+\section{Correcting an estimate with one reply}\label{sec:labels}
+
+We now construct the one-call policies for \(A_T\). Both keep a working estimate \(\mu\). An ordinary round uses a perturbation of \(\mu\), adds a row to a regression and may set a label aside. A test sends a separate estimate \(U\) built using those labels. It uses only the reply \(X\) for the correction and discards the test reward. To see why a reply can help, fix the current menu, write \(h=h_t\), \(S=S_t\), \(e=\theta-\mu\), and put \(z=U-\theta\). Then
+\begin{equation}\label{eq:support}
+ X=S(\theta+z)\quad\Longrightarrow\quad
+ e^\top X\ge h(\theta+z)-h(\mu+z).
 \end{equation}
-Here we use \(\bar\Phi(x) \le \tfrac{1}{2}e^{-x^2/2}\) for \(x \ge 0\) (obtained by translating the Gaussian integral by \(x\)) and \(\EE\exp(-c G_1^2/2) = (1+c)^{-1/2}\).
+Indeed \((\mu+z)^\top X\le h(\mu+z)\). A large support deficit can therefore produce a useful update if ordinary exploration controls the effect of \(z\) at \(\mu\).
 
-Let \(E\) be the event that some round-\(t\) reference query \(u\) satisfies the strict hit inequality \(\langle u, v_t \rangle > \rho\|u\|\) against that round's reference vector \(v_t\). Zero queries never satisfy the strict inequality. By~\eqref{eq:posterior},~\eqref{eq:cap}, and a conditional union bound over the \(\FF_t\)-measurable list of \(N_t\) queries in round \(t\),
+Throughout Sections~\ref{sec:labels}--\ref{sec:gain} let \(L=C_*\log(2T)\) for a sufficiently large absolute constant \(C_*\), and set \(M=L\). We may use any legal play when a claimed upper bound exceeds \(2T\).
+
+\subsection{Private labels and two conditioning conventions}
+
+Fix the instance. For each ordinary reward \(Y\), use fresh private randomness to round to \(R\in\{-M,M\}\) with conditional mean \([Y]_{[-M,M]}\), where brackets denote clipping. The learner then ignores the raw reward. The environment's record still contains it. In an ideal experiment the label has mean \(x^\top\theta\) given the play \(x\). Conditional on the entire past just before the reward and on \(x\), the two positive-label probabilities differ by at most
 \[
-\PP(E \mid \FF_t \text{ event in round } t) \le \frac{N_t}{256B},
+ \frac{\EE (|Y|-M)_+}{2M}
+ \le \frac1{2M}\int_M^\infty 2\exp(-(u-1)^2/2)\,du
+ \le T^{-40}.
 \]
-so summing and taking expectations gives \(\PP(E) \le \EE\sum_{t=1}^T N_t / (256B) \le 1/256\), requiring no independence across queries or rounds.
+This uniform estimate uses the kernel assumption even after adjoining the private information. Couple the labels successively up to the first mismatch. At a matched prefix the menus see the same plays, even if earlier raw rewards influence the actual noise kernel. The resulting change in expected regret is at most \(2T^2T^{-40}\). We analyze the ideal experiment until the end of Section~\ref{sec:gain}.
 
-Now couple the real experiment under \(S_t\) and the reference experiment under \(A\) using the same \(b\), seed, and noises \((\xi_t)\). Up to any first differing oracle reply, all queries, answers, chosen plays, and rewards coincide inductively, including adaptive branching within a round. A first discrepancy can occur only at a reference query where \(S_t(u) \ne A(u)\), which belongs to \(E\). Hence on \(E^c\) both full transcripts coincide and the real comparator achieves at least \(\langle b, v_t\rangle\) in every round.
-
-\subsection{Value gap between the hidden spike and ball plays}
-In the reference experiment, every play satisfies \(\|X_t\| \le \rho\), so deterministically
+After each ordinary play, independently assign its row to regression, a pilot sample or a reserve with probabilities \(1/2,1/4,1/4\), respectively. Define
 \[
-\frac{\tr P_t}{d} \le a^{-2} + \frac{\rho^2 T}{d} = a^{-2}(1 + \gamma).
+ y=2\one_{\{\text{regression}\}}R .
 \]
-Applying the arithmetic--geometric mean inequality first to the positive diagonal entries of \(C_t^{-1}\) and then to the eigenvalues of \(P_t\) gives
-\[
-\frac{\tr C_t^{-1}}{d} \ge \bigl(\det C_t^{-1}\bigr)^{1/d} = (\det P_t)^{-1/(2d)} \ge \frac{a}{\sqrt{1+\gamma}}.
-\]
-Note that this trace bound relies specifically on the upper-triangular factor \(C_t\) having positive diagonal; an arbitrary orthogonal rotation of a whitening factor need not satisfy it.
+The design includes \emph{every} ordinary row, with zero response on both other allocations. Conditional on the past and play, before revealing the allocation or reward, the response has mean \(x^\top\theta\), and its centered version is \(2M\)-sub-Gaussian since its range has length \(4M\). For a bounded variable the second derivative of its log moment generating function is a tilted variance, at most a quarter of the squared range.
 
-By sign symmetry and coordinate permutation invariance of \(G \sim \NN(0, I)\), \(\EE[G/\|G\|] = 0\) and \(\EE[G G^\top / \|G\|] = (\EE\|G\| / d) I\). From \(\|G\| \ge \|G\|_1/\sqrt{d}\), we have \(\EE\|G\| \ge \sqrt{2d/\pi}\). Using \(b = m_t + C_t^{-1} z_t\) from~\eqref{eq:posterior} with \(z_t \sim \NN(0, I)\) independent of \(\FF_t\),
-\begin{equation}\label{eq:gap}
-\EE\bigl[\langle b, v_t \rangle \mid \FF_t\bigr]
-= \langle m_t, 0 \rangle + \tr\!\left(C_t^{-1}\, \EE\!\left[\frac{z_t z_t^\top}{\|z_t\|}\right]\right)
-= \frac{\EE\|G\|}{d} \tr C_t^{-1}
-\ge s\,\frac{\sqrt{2/\pi}}{\sqrt{1+\gamma}}.
+For the analysis of a test, retain the history of plays, allocations, regression updates, previous test types and removals, and pilot labels when needed. Omit unused reserve labels. In the ideal experiment a stored label can be generated at first use, with its prescribed distribution given the originating play. Until then nothing in the policy or the menu rules reads that label. Thus conditional on this reduced history unused labels are independent. The argument would break if menus could use past rewards. No claim of privacy is made for the raw rewards.
+
+\subsection{Regression, projection and a signed gain bound}
+
+Using only past ordinary rows define
+\[
+ V=I+\sum xx^\top,\qquad W=V+(d-1)I,\qquad w(x)=\|x\|_{V^{-1}},
+ \qquad \bar\theta=V^{-1}\sum xy .
+\]
+The determinant multiplier at an ordinary play is \(1+w(x)^2\). Since \(0\le w(x)^2\le1\), the inequality \(u\le2\log(1+u)\) on this interval and the trace bound give
+\begin{equation}\label{eq:width}
+ \sum_{\rm ordinary}w_t(x_t)^2\le2\log\det V_{T+1}
+ \le2d\log(1+T/d).
 \end{equation}
-On the learner's side, \(\tr P_t^{-1} \ge d^2/\tr P_t \ge s^2/(1+\gamma)\). Taking expected squared norms in~\eqref{eq:posterior} yields \(\EE\|m_t\|^2 + \EE\tr P_t^{-1} = \EE\|b\|^2 = s^2\), whence
+With \(\beta=L^2\sqrt d\), except with probability \(T^{-30}\) we have \(\|\bar\theta-\theta\|_V\le\beta/2\) at every prefix. For completeness, put \(N=\sum x(y-x^\top\theta)/(2M)\). For fixed \(u\), the exponential of \(u^\top N-u^\top(V-I)u/2\) is a nonnegative supermartingale by conditioning before allocation, with no increment on tests. Mixing over \(u\sim\NN(0,I)\) gives
 \[
-\EE\|m_t\|^2 \le \frac{s^2 \gamma}{1+\gamma}.
+ \EE\frac{\exp(\|N\|_{V^{-1}}^2/2)}{\sqrt{\det V}}\le1 .
 \]
-Because \(X_t\) is \(\FF_t\)-measurable with \(\|X_t\| \le \rho\), conditional expectation and Cauchy--Schwarz give
-\[
-\EE\langle b, X_t\rangle = \EE\langle m_t, X_t\rangle \le \rho \sqrt{\EE\|m_t\|^2} \le \rho s \sqrt{\frac{\gamma}{1+\gamma}}.
-\]
+Markov's inequality and a union bound suffice since \(\|\bar\theta-\theta\|_V\le2M\|N\|_{V^{-1}}+1\). This is the Gaussian mixture confidence argument of Abbasi-Yadkori et al.~\cite[Theorems~1--2]{AYPS2011}.
 
-\subsection{Transfer to a legal fixed instance and polytope extension}
-Define the signed reference comparison \(W = \sum_{t=1}^T \langle b, v_t - X_t \rangle\), so \(|W| \le 2T\|b\|\). Writing \(F = \{\|b\| \le 1\}\) for the event that \(b\) lies inside the legal parameter ball \(\BB\), on \(F \cap E^c\) the actual regret satisfies \(R_T \ge W\), while on \(F \cap E\) we have \(R_T \ge 0\). Combining~\eqref{eq:gap}, the learner reward bound, \(\gamma \le 1/64\), \(\rho \le 1\), Cauchy--Schwarz on \(\|b\| \one_E\) with \(\PP(E) \le 1/256\), and \(\|b\| \one_{F^c} \le \|b\|^2\) with \(\EE\|b\|^2 = s^2\) and \(2s \le 1/4\), we obtain
-\begin{equation}\label{eq:transfer}
+Start at \(\mu=0\). After either update project in the new \(W\) metric onto
+\(\BB\cap\{u:\|u-\bar\theta\|_V\le\beta/2\}\), using \(\BB\) if this set is empty. On a good prefix the set contains \(\theta\), so the first-order projection inequality ensures that projection cannot increase the squared distance to \(\theta\), and \(\|e\|_V\le\beta\).
+
+On an ordinary row, before projection take
+\[
+ \mu^+=\mu+(W+xx^\top)^{-1}x(y-x^\top\mu).
+\]
+Writing \(a=x^\top e\), \(b=y-x^\top\theta\), \(l=x^\top W^{-1}x\), expansion gives
+\[
+ \|\theta-\mu^+\|_{W+xx^\top}^2-\|e\|_W^2
+ =-a^2-2ab+\frac{l(a+b)^2}{1+l}.
+\]
+Its conditional expectation given \(x\) and the pre-allocation past is at most \(4M^2w(x)^2\). At a test leave \(V,W\) fixed and take \(\mu^+=\mu+v\). The decrease before projection is \(G=2e^\top Wv-v^\top Wv\). Telescoping from initial squared distance at most \(d\) and applying~\eqref{eq:width} gives
+\begin{equation}\label{eq:gain}
+ \EE\sum_{\rm tests}G\le CdL^3.
+\end{equation}
+Even on a confidence failure the projected squared distance is at most \(4(d+T)\), so the expected total increase due to invalid projections is negligible. Equation~\eqref{eq:gain} controls a signed sum. Individual tests can increase the error.
+
+\subsection{Sampling a predictable design}
+
+\begin{lemma}[Independent retention coins]\label{lem:sample}
+Let \(\|x_i\|\le1\), \(D_i=x_ix_i^\top\), and let \(x_i,a_i\) be known before drawing a fresh Bernoulli coin \(I_i\) of parameter \(a_i\). For \(b>0\) each inequality below fails with probability at most \(d e^{-cb}\) at any prescribed prefix.
+\begin{equation}\label{eq:sample}
+ \sum_i a_iD_i\preceq 2\sum_i I_iD_i+bI,\qquad
+ \sum_i I_iD_i\preceq 2\sum_i a_iD_i+bI .
+\end{equation}
+\end{lemma}
+\begin{proof}
+For symmetric \(H\) and \(D=xx^\top\preceq I\), set \(f(t)=\tr\exp(H+tD)\). With \(J=H+tD\), differentiation of the series gives \(f'=\tr(De^J)\ge0\) and
+\[
+ f''=\int_0^1\tr(D e^{uJ} D e^{(1-u)J})\,du
+ \le \tr(D^2e^J)\le f'.
+\]
+In an eigenbasis of \(J\), the integrand is a sum of squared entries of \(D\) times exponentials of convex combinations of eigenvalues, which proves both nonnegativity and the first bound by convexity. Thus
+\(f(t)\le f(0)+t f'(0)+t^2 e^{|t|}f'(0)/2\).
+For \(t=c(a_i-2I_i)\) or \(c(I_i-2a_i)\), its conditional mean is \(-ca_i\) and its second moment is at most \(C c^2 a_i\). Choose \(c>0\) sufficiently small. With \(H\) the preceding matrix sum including the factor \(c\), the conditional expected trace does not increase. Iterate from \(H=0\) and apply Markov's inequality to the trace exponential.
+\end{proof}
+
+In particular a union bound with \(b=L\) covers all prefixes of the pilot and original reserve except with probability \(T^{-30}\). We use only checks on past or current matrices. There is no conditioning on future success.
+
+\section{Disjoint samples for shorter horizons}\label{sec:short}
+
+Suppose \(d^2\le T\le d^3\). Splitting the reserve into \(m\) groups inflates the standard deviation of each estimate by about \(\sqrt m\). In return, about \(m\) tests with fresh labels can reduce the average support deficit to order \(1/\sqrt m\), apart from exploration costs and logarithms. Balancing \(d\sqrt{mT}\) against \(T/\sqrt m\) suggests the following policy.
+
+\paragraph{Policy.}
+Put \(m=\sqrt T/d\) and \(\sigma=L^4\sqrt m\). A fresh coin requests a test with probability \(m/T\), up to \(\lceil Lm\rceil\) tests. Otherwise query \(\mu+\sigma V^{-1/2}g\) for a fresh standard Gaussian \(g\) and perform the ordinary update. Independently assign every reserve row at insertion uniformly to a test index in \(\{1,\ldots,\lceil Lm\rceil\}\). Discard assignments to spent indices. For the next test use all rows \(J\) assigned to its index so far, and put \(D=I+\sum_{i\in J}x_ix_i^\top\). Send and update with
+\[
+ U=D^{-1}\sum_{i\in J}x_i R_i+8M D^{-1/2}g_0,\qquad
+ X=S(U),\qquad v=\frac d{\sqrt m}W^{-1}X
+\]
+for an independent standard Gaussian \(g_0\). No row in \(J\) has previously been used for testing. The binomial exponential moment bounds the probability of reaching the cap by \(T^{-30}\). Applying~\eqref{eq:sample} at insertion with retention probability \(1/(4\lceil Lm\rceil)\) gives \(V\preceq CmL^2D\) for all prefixes up to each index's use, except with probability \(T^{-25}\).
+
+\subsection{A conditional support comparison}
+
+On a prefix with this matrix bound, condition as in Section~\ref{sec:labels}, omitting the unused labels. Write \(z=U-\theta\), \(X_g=S(\mu+\sigma V^{-1/2}g)\), \(r_t^2=\EE w(X_g)^2\), with expectations conditional on the prefix and the committed menu. Then
+\begin{equation}\label{eq:short}
 \begin{aligned}
-\EE[\one_F R_T]
-&\ge \EE W - 2T\,\EE\bigl[\|b\| \one_E\bigr] - 2T\,\EE\bigl[\|b\| \one_{F^c}\bigr] \\
-&\ge sT\left(\frac{\sqrt{2/\pi} - 1/8}{\sqrt{1 + 1/64}} - \frac{1}{8} - \frac{1}{4}\right) > \frac{sT}{4},
+ \EE[h(\mu+z)-h(\mu)]
+ &\le C\EE\bigl(h(\mu+\sigma V^{-1/2}g)-h(\mu)\bigr)_+\\
+ &\le C\sigma\sqrt d\,r_t .
 \end{aligned}
 \end{equation}
-where the strict inequality holds since \(\pi < 22/7\) (the left expression exceeds \(0.2926\)). Because~\eqref{eq:transfer} integrates expected regret over legal parameters \(b \in \BB\) with total sub-probability mass \(\PP(F) \le 1\), some fixed legal parameter \(b \in \BB\) (together with its hardwired history maps \((K_t, S_t)\)) suffers expected regret at least \(sT/4\). Since \(s = \tfrac{1}{8}\min\{1, d/(\rho\sqrt{T})\}\), this proves the left-hand inequality in~\eqref{eq:bounds}. Notice also that \(R_T \le 2T\|b\|\) gives \(\EE R_T^2 \le 4s^2 T^2\) on the extended space, so
-\[
-\frac{sT}{4} < \EE[\one_F R_T] \le \frac{sT}{8} + 2sT\sqrt{\PP(F \cap \{R_T \ge sT/8\})},
-\]
-implying that some legal instance also incurs \(\PP(R_T \ge sT/8) \ge 1/256\).
+To prove this, let \(f(u)=(h(\mu+u)-h(\mu))_+\). It is nonnegative and convex. For a centered scalar of magnitude at most \(2M\), interpolation at the endpoints bounds every convex expectation by the corresponding expectation on a fair sign times \(2M\). Conditioning a normal on its sign then bounds the latter by a Gaussian of standard deviation \(2M/\EE|g_1|\). Applying these replacements successively to the independent centered labels gives a Gaussian covariance at most \(CM^2D^{-1}\) after multiplication by \(D^{-1}x_i\) and summation. The added Gaussian contributes \(64M^2D^{-1}\). For the bias \(b=-D^{-1}\theta\), use \(bb^\top\preceq D^{-1}\) and \(f(2b)\le 2\EE f(\pm2b)\) with a fair sign. Convexity at the midpoint of twice the bias and twice the noise, followed by adding independent centered Gaussian covariance, proves the first inequality since \(CM^2D^{-1}\preceq\sigma^2 V^{-1}\) for large \(C_*\). For the second use \(f(u)\le\|u\|_V w(S(\mu+u))\) and Cauchy--Schwarz.
 
-\begin{proposition}[Polytope action sets]\label{prop:polytope}
-The lower bound of Theorem~\ref{thm:budget} continues to hold up to a constant factor of \(2\) when every \(K_t\) is restricted to be a convex polytope.
-\end{proposition}
+\subsection{From support to regret}
+
+Put \(H_t=(h_t(\theta)-h_t(\mu))_+\), abbreviated \(H\). At \(x^*=S(\theta)\) we have \(z^\top x^*\ge0\) with constant probability. The bias is at most \(\|x^*\|_{D^{-1}}\) in magnitude, and the standard deviation from the labels is at most \(M\|x^*\|_{D^{-1}}\). Apply Chebyshev's inequality at twice this scale and use the independent Gaussian, with the case \(x^*=0\) automatic.
+
+To control the opposite tail choose \(x_0\) in the menu with
+\[
+ w(x_0)\le Cr_t,\qquad \mu^\top x_0\ge h(\mu)-C\sigma\sqrt d\,r_t .
+\]
+Such an ordinary reply exists. The ordinary query is optimistic at \(S(\mu)\) with probability at least \(1/2\), and Markov's inequality bounds \(w(X_g)\) and \(\|g\|\) simultaneously on part of this event. Evaluating at \(x_0\), using \(\EE|z^\top x_0|\le C\sigma w(x_0)\) by the covariance and bias bounds, gives on a confidence-good prefix
+\[
+ \EE(h(\mu)-h(\theta+z))_+\le C(\sigma\sqrt d+\beta)r_t .
+\]
+The optimistic event at \(x^*\) pays at least \(cH\) in the expected positive part of \(h(\theta+z)-h(\mu)\). Equations~\eqref{eq:support} and~\eqref{eq:short} therefore give \(\EE e^\top X\ge cH-C(\sigma\sqrt d+\beta)r_t\). Since \(X^\top W^{-1}X\le1/d\),
+\[
+ \EE[G\mid\text{prefix, test}]
+ \ge \frac{cd}{\sqrt m}H-\frac{Cd}{\sqrt m}(\sigma\sqrt d+\beta)r_t-\frac d m .
+\]
+
+Ordinary rounds have conditional probability at least \(1/2\), so~\eqref{eq:width} implies \(\sum_t\EE r_t^2\le CdL\). Multiply by the test probability \(m/T\), sum and use~\eqref{eq:gain} to get
+\[
+ \sum_t\EE H_t\le CTL^3/\sqrt m+C(\sigma\sqrt d+\beta)\sqrt{TdL}.
+\]
+Here caps and bad prefixes cost \(O(1)\) after summation, since \(|G|\le 4d/\sqrt m+d/m\) and \(0\le H_t\le2\). For any ordinary Gaussian scale \(\tau\) and reply \(X_g=S(\mu+\tau V^{-1/2}g)\), convexity gives \(\EE h(\mu+\tau V^{-1/2}g)\ge h(\mu)\). Consequently on a good prefix
+\[
+ \EE[h(\theta)-\theta^\top X_g]\le
+ H+(\tau\sqrt d+\beta)(\EE w(X_g)^2)^{1/2}.
+\]
+Take \(\tau=\sigma\) and add at most \(2m\) expected regret from tests. Both \(T/\sqrt m\) and \(d\sqrt{mT}\) equal \(\sqrt d\,T^{3/4}\), proving the shorter-horizon bound.
+
+\section{Reusing a pilot sample at longer horizons}\label{sec:pilot}
+
+For \(T\ge d^3\), a reply of high leverage can make the quadratic cost of a fixed correction too large. We will scale the correction by the leverage of the test reply. This requires controlling the chance of an unnecessary correction even on rounds when the working estimate is accurate. Tail bounds for individual projections do not directly compare the probabilities of events defined by a maximizing selector.
+
+There is also a danger in conditioning on the design. For example, with \(\theta=0\), play \(e_1,\ldots,e_{d-1}\) on the unit ball with independent standard normal noises \(g_i\). Then play \(x=((g,0)/\|g\|+e_d)/\sqrt2\) with zero noise. For ridge matrix \(V=\operatorname{diag}(2,\ldots,2,1)+xx^\top\), the rank-one inverse formula gives
+\[
+ e_d^\top\widehat\theta=-\|g\|/7,\qquad e_d^\top V^{-1}e_d=5/7 .
+\]
+The error in a fixed direction is of order \(\sqrt d\). We will reuse pilot labels only through a scalar randomization for which a comparison law removes their influence on the design.
+
+\subsection{Test times and sampling without reuse of reserve rows}
+
+For \(0\le j\le\lfloor\log_2 d\rfloor\) use the scales
+\[
+ p=2^{-j},\qquad m_p=\sqrt{d/p},\qquad \sigma_p=L^{20}\sqrt{m_p}.
+\]
+Each round, disjoint intervals of a fresh uniform draw request tests of the various types with probabilities \(m_p/T\). Once \(\lceil Lm_p\rceil\) tests of type \(p\) have occurred, its interval becomes ordinary. The chance of any cap binding is at most \(T^{-30}\) by the binomial exponential moment and a union bound. Since \(\sum_p m_p\le4d\), the ordinary probability is at least \(1/2\) for large enough \(d\). Bounded dimensions, or \(d<\log T\), are covered by the Gaussian policy in Section~\ref{sec:batch} with logarithmic losses. We specify the ordinary perturbations and the step \(v\) in Section~\ref{sec:gain}.
+
+At a test of type \(p\), select each available reserve row independently with probability \(a_p=1/(100L^3m_p)\). Remove the selected rows \(J\) permanently and put \(D=I+\sum_{i\in J}x_ix_i^\top\). For a fixed sufficiently large constant \(C_s\), check
+\begin{equation}\label{eq:sampletwo}
+ V\preceq C_s m_p L^4 D .
+\end{equation}
+If the check fails, query \(\mu\), play the reply and take \(v=0\). The policy keeps the pilot rows and their labels, but discards the internal random variables of this test. Only the reply, type, removals and resulting update can influence the subsequent state.
+
+Here are the sampling bounds used below. Let \(R_{\rm all}\) and \(R_{\rm av}\) be the sums of row outer products in the original and available reserve. Pathwise, \(\sum_{\rm tests}a_p\le1/16\) by the caps. Apply the second inequality of~\eqref{eq:sample} to the chronological list of selection coins over at most \(T^2\) opportunities. Up to any prefix the sum removed is at most
+\[
+ 2\sum_{\rm past\ tests}a_p R_{\rm av,\,before\ test}+LI
+ \preceq R_{\rm all}/8+LI .
+\]
+This and the pilot and reserve insertion inequalities hold simultaneously except with probability \(O(T^{-25})\). Call these past-measurable conditions the sampling bounds. They imply \(V\preceq C(R_{\rm av}+LI)\). Given them, a fresh application of~\eqref{eq:sample} to \(J\) gives \(V\preceq C(L/a_p)D\), hence~\eqref{eq:sampletwo}, except with conditional probability \(T^{-30}\).
+
+\subsection{A scalar density and cancellation of the pilot}
+
+At a test let \(P\) have the pilot rows as its rows and let \(R_P\) be their label vector. Write
+\[
+ \lambda=\sqrt d\,L^2,\qquad Q=\lambda I+P^\top P,\qquad
+ u=Q^{-1}P^\top R_P,\qquad b_i=[x_i^\top u]_{[-1,1]},\qquad
+ r_i=x_i^\top\theta-b_i .
+\]
+The residual \(r_i\) is only for analysis. For each selected label \(R_i\) independently sample \(Z_i\) from the density
+\begin{equation}\label{eq:tilt}
+ \phi(z)\left(1+\frac{R_i-b_i}{A}\psi(z)\right),\qquad
+ A=L^{10},\quad \psi(z)=\frac{[z]_{[-L,L]}}{c_L},\quad
+ c_L=\EE[g_1[g_1]_{[-L,L]}],
+\end{equation}
+where \(\phi\) is the standard normal density and \(g_1\) a standard normal. Integration by parts gives \(c_L=\PP(|g_1|\le L)\). The multiplier is in \([1/2,3/2]\), with mean one by oddness, so rejection sampling uses constant expected internal work per scalar. Integrating out the fresh reserve labels gives independent multipliers \(1+(r_i/A)\psi(z)\) conditional on the reduced history and \(J\).
+
+Send the query
+\[
+ U=D^{-1}\sum_{i\in J}x_i(b_i+A Z_i)+g_{\rm add},\qquad
+ \operatorname{Cov}(g_{\rm add})=
+ \sigma_p^2 V^{-1}-A^2D^{-1}(D-I)D^{-1},
+\]
+where \(g_{\rm add}\) is independent centered Gaussian. The covariance is positive semidefinite because the subtracted term is at most \(A^2D^{-1}\preceq C_s m_p L^{24}V^{-1}\) by~\eqref{eq:sampletwo}. Replacing each integrated scalar by an independent \(\NN(r_i/A,1)\) gives the comparison kernel
+\begin{equation}\label{eq:compare}
+ U\sim\NN(\theta-D^{-1}\theta,\sigma_p^2 V^{-1}).
+\end{equation}
+Indeed \(b_i+r_i=x_i^\top\theta\), so all the pilot values cancel from the distribution of the query.
+
+\subsection{Likelihood estimates for small shifts}
+
+For \(|v|\le2/A\) set \(f_v(z)=\phi(z)(1+v\psi(z))\), \(g_v(z)=\phi(z-v)\). Then
+\begin{equation}\label{eq:chi}
+ \chi^2(f_v\|g_v)=\int f_v^2/g_v-1
+ \le C v^4+T^{-60}.
+\end{equation}
+To see this, write \(\chi^2=\int(f_v-g_v)^2/g_v\). The remainder in \(e^{vz-v^2/2}-(1+vz)\) has magnitude at most \(Cv^2(1+z^2)e^{|vz|+1}\). Its squared integral against \(\phi(z)e^{-vz+v^2/2}\) is \(O(v^4)\). For \(v(\psi(z)-z)\), the Gaussian tail outside \([-L,L]\) and \(1-c_L\le Ce^{-L^2/4}\) give a contribution below \(T^{-60}\) after enlarging \(C_*\). The same proof using \(f_v\ge\phi/2\) gives \(D(g_v\|f_v)\le\chi^2(g_v\|f_v)\le Cv^4+T^{-60}\).
+The additive term in~\eqref{eq:chi} matters. At fixed finite \(L\), the same integrable envelope gives
+\[
+ \lim_{v\to0}\frac{\chi^2(f_v\|g_v)}{v^2}
+   =\EE(\psi(g_1)-g_1)^2>0 .
+\]
+Thus matching the mean exactly does not give a uniform fourth-order bound without a clipping error.
+
+Suppose now that \(\sum_{i\in J}r_i^4\le L^{12}\) and put \(v_i=r_i/A\). Under the shifted normal product law the log likelihood ratio of the tilted product is
+\[
+ \sum_{i\in J}\left[\log(1+v_i\psi(Z_i))-v_i Z_i+v_i^2/2\right].
+\]
+Set each summand to zero outside \(|Z_i|\le L\). Its absolute bound is \(CL^2v_i^2+T^{-70}\) by expanding the logarithm. The absolute value of its mean is at most \(Cv_i^4+O(T^{-60})\) by reverse relative entropy and the discarded normal tail. The sum of mean magnitudes is \(O(L^{-28}+T^{-59})\), and the sum of squared ranges is \(O(L^{-24}+T^{-60})\). The bounded-variable exponential moment bound therefore places the log ratio in \([-1/20,1/20]\) except with probability \(T^{-60}\), including the discarded tails. Equation~\eqref{eq:chi} bounds the second moment of the product ratio by \(\exp(CL^{-28}+T^{-59})\). Cauchy--Schwarz transfers the exception to the tilted product with probability \(O(T^{-30})\).
+
+Finally the squared displacement in~\eqref{eq:compare}, in Gaussian units, is
+\[
+ \frac{\|D^{-1}\theta\|_V^2}{\sigma_p^2}
+ \le \frac{C_s m_p L^4}{\sigma_p^2}\theta^\top D^{-1}\theta
+ \le C_s L^{-36}.
+\]
+The translation log ratio is Gaussian with this variance and mean of magnitude half the variance. Its absolute value exceeds \(1/20\) with probability at most \(T^{-30}\) under either translated or centered law.
+
+\subsection{The design under the comparison law}
+
+The estimates just proved are useful only if the selected residuals are small enough. Earlier tests have already used the pilot and their replies have changed the design. We first prove concentration in a different experiment and then transfer a first failure.
+
+\begin{lemma}[Pilot reuse]\label{lem:pilot}
+Except on an event of probability \(O(T^{-20})\), every pre-round prefix satisfies
+\begin{equation}\label{eq:pilot}
+ \sum_{i\in\text{available reserve}} r_i^4\le B_*=\sqrt d\,L^8 .
+\end{equation}
+Here the predictions use the pilot available at that prefix.
+\end{lemma}
 \begin{proof}
-Set \(r = \min\{2\rho, 1\}\). By compactness of the unit sphere and open cover by spherical caps of cosine threshold \(\rho/r < 1\), select a finite set of points on \(r\partial\BB\) whose convex hull \(P\) satisfies \(\rho\BB \subseteq P \subseteq r\BB\). Replace the decoy map \(A(u)\) by the first maximizing vertex of \(P\) along \(u\) (fixing an ordering of vertices), breaking ties in favor of \(P\)'s vertex. A strict hit occurs only if \(\langle u, v_t\rangle > h_P(u) \ge \rho\|u\|\), preserving~\eqref{eq:cap}. Replacing \(\rho\) by \(r \le 2\rho\) in \(s\), \(\gamma\), and the play norm bound \(\|X_t\| \le r\) loses at most a factor of \(2\) in the resulting regret bound. (No polynomial bound on the number of vertices of \(P\) is claimed.)
+Use the comparison kernel~\eqref{eq:compare} at every test, with the same skip rule if~\eqref{eq:sampletwo} fails. Under this law \(\mathbb Q\) the design, allocations, removals and working updates can be generated before any pilot labels. Indeed, conditional on \(J\), the comparison query needs none of those labels. The policy carries forward only the prescribed state and the menu uses plays alone. Induction over rounds therefore leaves the pilot labels independent with their prescribed means given this reduced design. One must omit the latent shifted scalars in this conditioning, since their means can involve pilot labels.
+
+At a prefix let \(F_0\) be the matrix of available reserve rows. The pilot sampling bound gives \(F_0^\top F_0\preceq V\preceq C Q\), where \(Q=\lambda I+P^\top P\). The ridge bias vector \(-\lambda Q^{-1}\theta\) has norm at most one. Its predictions on \(F_0\) have sum of squares at most \(C\lambda^2\theta^\top Q^{-1}\theta\le C\lambda\), and thus sum of fourth powers at most \(C\lambda\). The prediction noise has coefficient matrix \(N=F_0 Q^{-1}P^\top\). Factoring through \(Q^{-1/2}\) gives
+\[
+ \|N\|_{2\to2}\le C,\qquad
+ \max_i\|N_{i,:}\|_2\le\lambda^{-1/2},\qquad
+ \|N\|_{\rm F}^2\le Cd,\qquad
+ \|N\|_{2\to4}\le C\lambda^{-1/4}.
+\]
+Indeed \(P^\top P\preceq Q\), the rank is at most \(d\), and \(\|y\|_4^4\le\|y\|_\infty^2\|y\|_2^2\). Clipping predictions to \([-1,1]\) only reduces the errors. For standard Gaussian \(g\) in the pilot row dimension,
+\[
+ \EE\|Ng\|_4\le \left(3\sum_i\|N_{i,:}\|_2^4\right)^{1/4}
+ \le (Cd/\lambda)^{1/4}.
+\]
+The convex comparison in Section~\ref{sec:short} bounds the exponential moment of any positive multiple of the noise fourth norm by that of \(CM\|Ng\|_4\).
+
+For an \(l\)-Lipschitz function \(f\), the Gaussian bound needed here is
+\[
+ \EE e^{s(f(g)-\EE f(g))}\le e^{\pi^2s^2l^2/8}.
+\]
+By Jensen's inequality replace the mean by an independent copy \(f(g')\). Integrate the derivative along \(g\cos u+g'\sin u\) for \(0\le u\le\pi/2\) and apply Jensen's inequality on that interval. At each \(u\) the velocity is an independent standard Gaussian conditional on the position, giving the stated bound. Smooth approximation gives the Lipschitz case. Here \(l\le CM\lambda^{-1/4}\), and both the bias fourth norm and the Gaussian mean are at most \(C d^{1/8}L^{1/2}\). The threshold \(B_*^{1/4}=d^{1/8}L^2\) thus gives probability at most \(\exp(-c\sqrt d\,L^3)\) of violating~\eqref{eq:pilot} at this prefix while the sampling bounds hold.
+
+\paragraph{Stopping the likelihood.}
+For the change of measure, enlarge the history by pilot labels when their rows arrive. Keep unused reserve labels deferred. At each test integrate out the selected labels and append the latent scalars for the density calculation. Let \(\mathbb P^\circ\) use the actual ideal-label kernels until the first prefix violating~\eqref{eq:pilot} or a past sampling bound, and the comparison kernels thereafter. This is an analytical stop before the next selection. The learner need never evaluate the unknown residuals.
+
+Reveal the type coin as a separate step of likelihood one. At a continuing test of type \(p\), conditional on the history before selection, the second moment under \(\mathbb Q\) of the likelihood increment is at most
+\[
+\begin{aligned}
+ \EE_J\exp\left(C A^{-4}\sum_{i\in J}r_i^4+T^{-50}\right)
+ &=e^{T^{-50}}\prod_{i\ {\rm available}}
+   \left[1+a_p\left(e^{C r_i^4/A^4}-1\right)\right]\\
+ &\le \exp(T^{-50}+C' a_p B_*/A^4).
+\end{aligned}
+\]
+This uses~\eqref{eq:chi}, independent inclusion and \(|r_i|\le2\). A skipped test has ratio one. Put \(c_j\) equal to this last predictable bound at a continuing test and one at all other steps. For the likelihood process \(\Lambda_j\) of \(\mathbb P^\circ\) relative to \(\mathbb Q\), the process \(\Lambda_j^2/\prod_{i\le j}c_i\) is a nonnegative supermartingale. The caps bound the product pathwise by \(\exp(1+C\sqrt d\,L^{-32})\). Cauchy--Schwarz therefore bounds the probability of a first pilot violation with sampling bounds still valid by
+\[
+ \exp\bigl((1+C\sqrt d\,L^{-32})/2\bigr)
+ \bigl[T\exp(-c\sqrt d\,L^3)\bigr]^{1/2}=O(T^{-20}).
+\]
+The first failure has the same law through the stop under \(\mathbb P^\circ\) and the actual ideal-label process. Sampling failures themselves were bounded directly in the latter process by~\eqref{eq:sample}. This avoids multiplying their polynomial tails by the likelihood bound.
 \end{proof}
 
-\section{Upper bound using only returned points}\label{sec:upper}
+\subsection{A comparison for query events}\label{sec:events}
 
-We now verify the matching upper bound in~\eqref{eq:bounds} using a learner that probes \(q = \lfloor B/T \rfloor\) directions per round and inspects only the returned actions. For a single query (\(q = 1\)), the procedure reduces to inflated Gaussian Thompson sampling~\cite{AgrawalGoyal2013,AbeilleLazaric2017} analyzed via the Laplace mixture confidence set of Abbasi-Yadkori, P\'al, and Szepesv\'ari~\cite{AYPS2011}. For \(q > 1\), taking the maximum over \(q\) independent Gaussian probes reduces the required inflation factor from \(\beta\) to \(\beta/\sqrt{L}\).
-
-This multi-query principle has a direct predecessor in the EATS algorithm of Kitamura, Liu, and Szepesv\'ari~\cite[Sections~4--5, Eq.~(15), Remarks~5.2--5.3, Algorithm~2, and Proposition~5.4]{KLZ2026}, which forms the maximum score over \(2N\) paired signed Gaussian perturbations scaled by \(\beta_k/\sqrt{2\log N}\). Kitamura et al.\ prove asymptotic UCB-style guarantees and explicitly leave finite-ensemble regret bounds open. Earlier maximum-of-perturbations designs also appear in Ishfaq et al.~\cite[Algorithm~2, Proposition~3.2, Theorem~4.7]{Ishfaq2021} for Gaussian ridge predictions in linear MDPs and in Ash et al.~\cite[Algorithm~1, Proposition~2]{Ash2021} for finite-action auxiliary regressions. Our analysis separates from EATS in two respects: it draws \(q\) independent one-sided probes scaled by \(\beta/\sqrt{1 + \log q}\) so that the batch optimism probability remains bounded below by an absolute constant \(p_0 > 0.146\) uniformly in \(q \ge 1\) (whereas \(2N\bar\Phi(\sqrt{2\log N}) \to 0\) at the EATS normalization, preventing a direct transfer of the constant-\(p_0\) argument without claiming a lower bound on EATS itself), and it establishes nonasymptotic finite-\(q\) bounds matching the adaptive-budget lower bound across the entire range of \(B \ge T\).
-
-\subsection{Algorithm, streaming update, and observed-history confidence}
-Initialize \(V_1 = I\) and \(b_1 = 0\). At round \(t \in \{1,\dots,T\}\), let \(\widehat\theta_t = V_t^{-1} b_t\). Draw \(q\) independent standard Gaussian vectors \(G_{t,1}, \dots, G_{t,q} \sim \NN(0, I)\), independent of the public past and the committed \((K_t, S_t)\). Probe the oracle at
-\[
-U_{t,j} = \widehat\theta_t + \frac{\beta}{\sqrt{L}} V_t^{-1/2} G_{t,j}, \qquad X_{t,j} = S_t(U_{t,j}), \qquad j = 1,\dots,q.
-\]
-Choose \(x_t = X_{t,j^*}\) maximizing \(\langle U_{t,j}, X_{t,j}\rangle\) (breaking ties by first index), write \((U_t, X_t) = (U_{t,j^*}, X_{t,j^*})\), observe \(Y_t\), and update
-\[
-V_{t+1} = V_t + x_t x_t^\top, \qquad b_{t+1} = b_t + x_t Y_t.
-\]
-Any factor \(C_t\) satisfying \(V_t = C_t^\top C_t\) works identically via \(C_t^{-1} G_{t,j}\): maintaining an upper-triangular factor \(C_t\) via \(d\) Givens plane rotations per round uses \(O(d^2)\) working memory and \(O(qd^2)\) real arithmetic operations per round while tracking only the best candidate so far. The learner accesses neither a membership test, nor auxiliary exploratory points, nor past action sets.
-
-Denote the \emph{observed algorithmic filtration} by \(\GG_t = \sigma(x_1, Y_1, \dots, x_{t-1}, Y_{t-1})\) (distinct from the seed-enlarged ball-only reference filtration \(\FF_t\) of Section~2, which was used solely with \(\NN(0,1)\) noise). Write \(\|w\|_V^2 = w^\top V w\) and \(M_t = \sum_{i<t} x_i \xi_i\). For each deterministic \(h \in \RR^d\), conditioning first on the chosen play \(x_t\) and applying the conditional \(1\)-sub-Gaussian noise assumption before averaging shows that
-\[
-\exp\bigl\{h^\top M_t - \tfrac{1}{2} h^\top (V_t - I) h\bigr\}
-\]
-is a nonnegative \(\GG_t\)-supermartingale starting at \(1\). Mixing over \(h \sim \NN(0, I)\) and completing the square yields the nonnegative supermartingale \(Z_t = (\det V_t)^{-1/2} \exp\bigl(\tfrac{1}{2}\|M_t\|_{V_t^{-1}}^2\bigr)\). By the optional stopping theorem, the probability that \(Z_t \ge T\) at any step \(t \le T\) is at most \(1/T\). On the \(\GG_t\)-measurable good event \(\{Z_t < T\}\), since \(\log\det V_t \le d\log(\tr(V_t)/d) \le H\) and \(\|\theta\|_{V_t^{-1}} \le \|\theta\| \le 1\), triangle inequality gives
-\begin{equation}\label{eq:conf}
-\|\widehat\theta_t - \theta\|_{V_t}
-= \|M_t - \theta\|_{V_t^{-1}}
-\le \sqrt{H + 2\log T} + 1 = \beta.
+Given a pretest history satisfying the sampling bounds and~\eqref{eq:pilot}, the selected fourth-power sum has conditional mean at most \(a_p B_*=\sqrt p\,L^5/100\). Since \(0\le r_i^4\le16\), its exponential moment at \(1/16\) is at most \(\exp((e-1)a_p B_*/16)\) by the chord bound for the exponential. Thus the probability of exceeding \(L^{12}\) is at most \(T^{-30}\). For each good selection the two preceding likelihood comparisons have combined multiplicative loss at most \(e^{1/10}<2\). The centered target law is independent of the selection. Averaging over \(J\) and charging the failed checks gives, for every measurable event \(E\) of \(z=U-\theta\) and \(\nu_p=\NN(0,\sigma_p^2 V^{-1})\),
+\begin{equation}\label{eq:events}
+ \tfrac12\nu_p(E)-O(T^{-25})\le\PP(z\in E\mid\text{prefix, type }p)
+ \le 2\nu_p(E)+O(T^{-25}).
 \end{equation}
-Notice that~\eqref{eq:conf} depends only on the past-measurable event \(\GG_t\) at round \(t\), leaving the fresh perturbations \(G_{t,1},\dots,G_{t,q}\) unconditioned.
+One may use a dummy query on a skipped test and charge the skip separately. Conditioning permits adjoining independent random variables, and integrating level sets gives the corresponding inequalities for functions taking values in \([0,1]\). These bounded comparisons suffice below.
 
-\subsection{Optimism probability and winning perturbation norm}
-Fix a round \(t\) on which~\eqref{eq:conf} holds and condition on \(\GG_t\) together with the committed \((K_t, S_t)\). Drop subscripts \(t\) and write \(V = V_t\). Let \(x^* \in \argmax_{x \in K_t} \langle \theta, x\rangle\) and \(h^* = h_{K_t}(\theta) = \langle \theta, x^*\rangle\).
+\section{Normalized corrections for longer horizons}\label{sec:gain}
 
-If \(x^* \ne 0\), each probe \(U_j\) satisfies \(\langle U_j, x^* \rangle \sim \NN\bigl(\langle \widehat\theta_t, x^*\rangle, \beta^2 \|x^*\|_{V^{-1}}^2 / L\bigr)\) with conditional mean at least \(h^* - \beta\|x^*\|_{V^{-1}}\) by Cauchy--Schwarz and~\eqref{eq:conf}. Consequently, \(\PP\{\langle U_j, x^*\rangle \ge h^*\} \ge \bar\Phi(\sqrt{L})\). If \(x^* = 0\), then \(h^* = 0\) and every support score \(\langle U_j, X_j\rangle \ge \langle U_j, 0\rangle = 0 = h^*\). Maximizing across the \(q\) independent probes yields
-\begin{equation}\label{eq:optimism}
-p := \PP\{\langle U, X\rangle \ge h^*\} \ge 1 - \bigl(1 - \bar\Phi(\sqrt{L})\bigr)^q \ge 1 - \exp\bigl(-q\bar\Phi(\sqrt{L})\bigr) \ge p_0.
+Let \(\delta=L^{30}d^{5/4}/\sqrt T\). We can assume \(\delta<1\), since otherwise \(2T\) suffices. Use the scales in Section~\ref{sec:pilot}. The threshold \(\delta/p\) is intended to be exceeded on at most order \(pT\) rounds, up to logarithms. The policy spends more tests on rarer, larger deficits.
+
+\subsection{Ordinary perturbations}
+
+On ordinary rounds choose \(p\) with probability proportional to \(\sqrt p\). Send \(\mu+\tau V^{-1/2}g\) with a fresh standard normal vector \(g\), choosing \(\tau\) uniformly among \(\sigma_p,\sqrt2\sigma_p\). For the smallest type \(p_{\min}\in[1/d,2/d)\), include \(2\beta\) as a third equally likely option. Let \(r_{t,p}^2\), abbreviated \(r_p^2\), be the sum over the two or three options of their conditional expected \(w(X)^2\), given the prefix and the committed menu. Since \(\sum_p\sqrt p\le4\) and the ordinary probability is at least \(1/2\), equation~\eqref{eq:width} gives
+\begin{equation}\label{eq:ptype}
+ \sum_t\EE r_{t,p}^2\le CdL/\sqrt p .
 \end{equation}
-To verify the final bound in~\eqref{eq:optimism}, integration by parts on the standard normal density \(\phi\) gives \(\bar\Phi(z) = \phi(z)/z - \int_z^\infty \phi(y) y^{-2}\,dy \ge z\phi(z)/(1+z^2)\) for \(z > 0\). Differentiating \(e^{z^2-1}\bar\Phi(z)\) gives
-\[
-\frac{d}{dz}\bigl(e^{z^2-1}\bar\Phi(z)\bigr)
-= e^{z^2-1}\bigl(2z\bar\Phi(z) - \phi(z)\bigr)
-\ge e^{z^2-1}\phi(z)\frac{z^2-1}{1+z^2} \ge 0 \qquad (z \ge 1).
-\]
-Evaluating at \(z = \sqrt{L} = \sqrt{1+\log q} \ge 1\) gives \(q\bar\Phi(\sqrt{L}) \ge \bar\Phi(1)\), establishing~\eqref{eq:optimism} uniformly in \(q \ge 1\).
-
-Moreover, putting \(A = \|U - \theta\|_V\),~\eqref{eq:conf} gives \(A \le \beta\bigl(1 + \max_{1\le j\le q}\|G_j\|/\sqrt{L}\bigr)\). Using \((1+r)^2 \le 2 + 2r^2\) and Jensen's inequality on \(\EE e^{\|G_j\|^2/4} = 2^{d/2}\),
-\[
-\EE \max_{1\le j\le q} \|G_j\|^2 \le 4\log \EE \sum_{j=1}^q e^{\|G_j\|^2/4} = 4\log q + 2d\log 2,
-\]
-whence \(\EE A^2 \le \beta^2 D^2\), controlling the winning query even when the winning index depends on all \(q\) replies.
-
-\subsection{Charging regret via an independent copy}
-Retaining the same conditional law given \((\GG_t, K_t, S_t)\), introduce an independent copy \((U', X')\) of the winning pair \((U, X)\) purely in the analysis (requiring no extra oracle calls). Set \(A' = \|U' - \theta\|_V\), \(w(x) = \|x\|_{V^{-1}}\), and \(\Delta(X) = h^* - \langle \theta, X\rangle \ge 0\). On the copy-optimism event \(\{\langle U', X'\rangle \ge h^*\}\), since \(X\) maximizes \(\langle U, \cdot\rangle\) over \(K_t\) we have \(\langle U, X'\rangle \le \langle U, X\rangle\) and hence
-\[
-\Delta(X)
-\le \langle U', X'\rangle - \langle \theta, X\rangle
-\le \langle U' - U, X'\rangle + \langle U - \theta, X\rangle
-\le (A' + A)w(X') + A w(X).
-\]
-Multiplying by \(\one\{\langle U', X'\rangle \ge h^*\}\), taking conditional expectations (using independence between \((U', X')\) and \(X\) on the left, while dropping the indicator on the nonnegative right-hand side), and applying Cauchy--Schwarz three times with \(\EE A^2 = \EE (A')^2 \le \beta^2 D^2\) and \(\EE w(X')^2 = \EE w(X)^2\) yields
-\begin{equation}\label{eq:copy}
-p\, \EE[\Delta(X) \mid \GG_t, K_t, S_t] \le 3\beta D \sqrt{\EE[w(X)^2 \mid \GG_t, K_t, S_t]}.
+The ordinary regret estimate of Section~\ref{sec:short}, Cauchy--Schwarz and the confidence failure bound give
+\begin{equation}\label{eq:ord}
+\begin{aligned}
+ \EE\sum_{\rm ordinary}\bigl(h_t(\theta)-\theta^\top x_t\bigr)
+ &\le \sum_t\EE H_t
+ + C\sum_p \sqrt p\,(\beta+\sigma_p\sqrt d)\sqrt{TdL/\sqrt p}\\
+ &\quad+C\sqrt{p_{\min}}\,\beta\sqrt d\sqrt{TdL/\sqrt{p_{\min}}}+O(1)\\
+ &\le \sum_t\EE H_t+C\delta T .
+\end{aligned}
 \end{equation}
-Because \(\|x_t\| \le 1\) and \(V_t \succeq I\), the leverage score satisfies \(w_t^2 = x_t^\top V_t^{-1} x_t \le 1\), so \(w_t^2 \le 2\log(1 + w_t^2)\). By the rank-one determinant identity \(\det V_{t+1}/\det V_t = 1 + w_t^2\), we obtain pathwise
+Indeed \(p^{1/4}\sigma_p=L^{20}d^{1/4}\) is constant across scales and there are at most \(1+\log_2 d\) scales.
+
+\subsection{The correction and its conditional gain}
+
+At a test of type \(p\) use the query from Section~\ref{sec:pilot}, play \(X=S(U)\), and set
 \[
-\sum_{t=1}^T w_t^2 \le 2\sum_{t=1}^T \log(1 + w_t^2) = 2\log\det V_{T+1} \le 2H.
+ \Delta=\delta/p,\qquad \sigma=\sigma_p,\qquad
+ a=\max\{\Delta,\sigma w(X)\},\qquad
+ v=\epsilon\sigma^2 W^{-1}X/a,\qquad \epsilon=1/8 .
 \]
-Taking full expectations in~\eqref{eq:copy}, using \(p \ge p_0\) from~\eqref{eq:optimism}, and applying Cauchy--Schwarz over rounds and histories bounds the expected regret on rounds satisfying~\eqref{eq:conf} by
+The step is computed without knowing \(H\) or \(\theta\). Recall that the skip rule uses \(v=0\).
+
+\begin{lemma}[Gain at one scale]\label{lem:gain}
+On a prefix satisfying the confidence and sampling bounds and~\eqref{eq:pilot}, conditional on a test of this type,
+\begin{equation}\label{eq:scalegain}
+ \EE G\ge c\sigma^2\one_{\{H\ge\Delta\}}
+ -C\sigma^2\left(\frac{\beta r_p}{\Delta}
+       +\frac{\sigma^2 d r_p^2}{\Delta^2}+T^{-10}\right).
+\end{equation}
+\end{lemma}
+\begin{proof}
+For \(z=U-\theta\), define \(X_0=S(\mu+z)\) and the nonnegative slack \(J=h(\mu+z)-(\mu+z)^\top X\). Maximization at \(\theta+z\) implies
+\(e^\top X\ge J+e^\top X_0\ge J-\beta w(X_0)\). As \(W\succeq V\),
+\begin{equation}\label{eq:scaled}
+ \frac{G}{\epsilon\sigma^2}\ge
+ \frac{2 e^\top X}{a}-\frac{\epsilon\sigma^2 w(X)^2}{a^2}.
+\end{equation}
+On \(J\ge\sigma w(X)\), the positive term \(2J/a\) covers the quadratic penalty. We must control that penalty on \(\mathcal B=\{J<\sigma w(X)\}\).
+
+\paragraph{A second Gaussian probe in the analysis.}
+First take \(z,z'\) independent with law \(\nu_p\). Given \(z\) with \(\mathcal B\), the event \(z'^\top X\ge2\sigma w(X)\) has probability at least \(\bar\Phi(2)\). There,
 \[
-\frac{3\beta D}{p_0}\sum_{t=1}^T \sqrt{\EE w_t^2} \le \frac{3\beta D}{p_0}\sqrt{2TH}.
+ \sigma w(X)\le h(\mu+z+z')-h(\mu+z)\le z'^\top S(\mu+z+z').
 \]
-Rounds violating~\eqref{eq:conf} contribute at most \(2T \cdot (1/T) = 2\) because \(\Delta(X_t) \le 2\). Every trajectory always satisfies \(R_T \le 2T\), completing the proof of Theorem~\ref{thm:budget}.
+The first inequality evaluates the new support at \(X\) and uses the slack bound. Since \(d\ge\log T\), the Gaussian square moment at \(1/4\) gives \(\PP(\|z'\|_V^2>C\sigma^2d)\le T^{-30}\) for a sufficiently large \(C\). On its complement \(w(X)^2\le Cd\,w(S(\mu+z+z'))^2\) whenever the displayed comparison holds. Multiplying by the event indicator, integrating and dropping it on the nonnegative right gives
+\[
+ \bar\Phi(2)\EE_{\nu_p}\bigl[w(X)^2\one_{\mathcal B}\bigr]
+ \le Cd\,\EE_{\nu_p\otimes\nu_p} w(S(\mu+z+z'))^2+T^{-30}.
+\]
+The sum \(z+z'\) has the ordinary \(\sqrt2\sigma\) law. Apply~\eqref{eq:events} to the bounded function on the left and to \(w(X_0)\), using the ordinary \(\sigma\) option for the latter. Under the test law we obtain
+\[
+ \EE[w(X)^2\one_{\mathcal B}]\le Cd r_p^2+O(T^{-20}),\qquad
+ \EE w(X_0)\le 2r_p+O(T^{-25}).
+\]
+In particular the Markov multiplier for the exceptional case \(a>\Delta\) is \(\sigma^2/\Delta^2\), giving
+\[
+ \PP(\{a>\Delta\}\cap\mathcal B)
+ \le\frac{\sigma^2}{\Delta^2}\EE[w(X)^2\one_{\mathcal B}]
+ \le \frac{C\sigma^2 d r_p^2}{\Delta^2}
+       +O\!\left(\frac{\sigma^2 T^{-20}}{\Delta^2}\right).
+\]
+The remainder is \(O(T^{-18})\) because \(\sigma^2\le CT\) when \(\delta<1\) and \(\Delta\ge T^{-1/2}\).
 
-\section{Scope and relation to prior work}\label{sec:lit}
+\paragraph{Positive gain.}
+If \(H\ge\Delta\), the event \(z^\top S(\theta)\ge0\) has probability at least \(1/4-O(T^{-25})\) by~\eqref{eq:events}. On it,~\eqref{eq:support} gives \(e^\top X\ge\Delta/2\) unless \(h(\mu+z)-h(\mu)>\Delta/2\). Under \(\nu_p\) this increment is at most \(z^\top X_0\le\|z\|_V w(X_0)\). The Gaussian norm bound, Markov's inequality for \(w(X_0)^2\) and~\eqref{eq:events} bound the exception by \(C\sigma^2 d r_p^2/\Delta^2+O(T^{-25})\).
 
-The minimax rates proved in Theorems~\ref{thm:single} and~\ref{thm:budget} depend essentially on the hidden, reward-aware, nonanticipating menu interface. Since the lower bound exploits the ability to align \(v_t\) using previously played actions and realized rewards, it gives no lower bound for oblivious sequences of action sets, for reward-blind menu schedules, or for visible action sets whose geometry can be inspected prior to querying. Conversely, no prior over \(\theta\) is assumed in the upper bound; the Gaussian prior in Section~2 serves solely to locate a hard deterministic instance. Exact logarithmic thresholds, bit complexity beyond real arithmetic, and expected-only (non-pathwise) call budgets lie outside our bounds.
+Let \(\mathcal P\) require \(H\ge\Delta\), optimism, the increment at most \(\Delta/2\), and exclusion of \(\{a>\Delta\}\cap\mathcal B\). On \(\mathcal P\) with \(a=\Delta\), equation~\eqref{eq:scaled} yields at least \(1-\epsilon\). If \(a>\Delta\) there, \(J\ge a\), which gives at least \(2-\epsilon-2\beta w(X_0)/\Delta\). Including the adverse outcomes in the same inequality gives
+\[
+ \frac{G}{\epsilon\sigma^2}\ge
+ (1-\epsilon)\one_{\mathcal P}
+ -\frac{2\beta w(X_0)}{\Delta}
+ -\frac{\epsilon\sigma^2}{\Delta^2} w(X)^2\one_{\mathcal B}.
+\]
+The inequalities concern the computed step. A skip has conditional probability at most \(T^{-30}\) and zero gain, so we may exclude it from \(\mathcal P\). Taking expectations and using the preceding bounds proves~\eqref{eq:scalegain}.
+\end{proof}
 
-All probabilistic, linear-algebraic, and geometric inequalities used above are self-contained. Beyond the oracle-coupling precedents of Brieden et al.~\cite{BGKLS2001}, Wu and Peng~\cite{WuPengSwap}, and Agrawal~\cite{Agrawal2026Bellman} in Section~2, and the perturbed-ensemble precedents of Kitamura, Liu, and Szepesv\'ari~\cite{KLZ2026}, Ishfaq et al.~\cite{Ishfaq2021}, and Ash et al.~\cite{Ash2021} alongside classical linear Thompson sampling~\cite{AYPS2011,AgrawalGoyal2013,AbeilleLazaric2017} in Section~3, our problem connects to several adjacent models:
+\subsection{Summing across thresholds}
 
-\begin{itemize}
-\item Gopalan~\cite[Sections~4--5]{Gopalan2026} analyzes randomized sampling on a known fixed compact convex set with optimal minimax regret and asks about time-varying action sets. Theorem~\ref{thm:single} resolves this question negatively under the hidden-menu linear optimization oracle interface, without constraining algorithms that inspect the description of \(K_t\) directly.
-\item Hamidi and Bayati~\cite[Section~3.1]{HamidiBayati2020} show how an adversary can orient an action along estimation error to defeat an individual posterior sampler. Jin~\cite[Section~3.1 and Appendices~B--C]{Jin2026} develops a closer lower bound for linear contextual bandits with arbitrary adaptive finite menus by planting a good action along Gaussian posterior error in an \emph{observed} menu. Here no blockwise identification among revealed arms is possible; conditional uniformity operates on a pure-ball reference transcript, and the first differing reply controls the full transcript across arbitrary adaptive probes.
-\item Van Erven, Mayo, Olkhovskaya, and Wei~\cite{vanErven2025NeurIPS,vanErven2026Arxiv} obtain improved algorithms for adversarial linear contextual bandits via reduction under stochastic action sets and polynomial oracle access, noting explicitly in the first-page note of the June 2026 revision~\cite{vanErven2026Arxiv} how oracle requirements relax relative to the NeurIPS~2025 version~\cite{vanErven2025NeurIPS}.
-\item D'Ambrosio~\cite{DAmbrosio2026} proves a \(2d\sqrt{T}\) Bayesian regret bound for ordinary Thompson sampling under a true prior and i.i.d.\ contexts (Theorem~3), distinct from the existential adversarial guarantees per menu geometry and fixed context distribution in Corollary~6 and Remark~7; neither addresses hidden-menu query budgets.
-\item Demin~\cite[Theorem~1.1]{Demin2026} constructs a fixed-polytope failure for uninflated Gaussian Thompson sampling, and Agrawal~\cite[Theorems~1--3]{Agrawal2026Adversarial} treats adversarial linear bandits with oracle algorithms over a common fixed action set. Both address fixed-set settings orthogonal to the adaptive changing-menu separation here.
-\end{itemize}
+Let \(N_p=\sum_t\PP(H_t\ge\delta/p)\). The sums of the three error terms in parentheses in~\eqref{eq:scalegain} are each \(O(pT)\). For the first two, divide their sums by \(pT\) and apply~\eqref{eq:ptype} to get the respective upper bounds
+\[
+ C\frac{\beta\sqrt{dL}}{\delta\sqrt T\,p^{1/4}}\le C,\qquad
+ C\frac{\sigma_p^2d^2 L\sqrt p}{\delta^2T}\le C .
+\]
+Before the type coin is drawn the menu and \(H_t\) are fixed. Weight each estimate by \(m_p/T\) and add them \emph{before} applying the signed bound~\eqref{eq:gain}. Bad prefixes and binding caps cost \(O(1)\) in total, since \(|G|\le 4\epsilon\sigma^2/\Delta+\epsilon^2\sigma^2\), \(d\le\sqrt T\) and the failure probabilities are \(O(T^{-20})\). Since \(m_p\sigma_p^2=L^{40}d/p\), this yields
+\[
+ c\,\frac{L^{40}d}{T}\sum_p\frac{N_p}{p}
+ \le CdL^3+CL^{40}d(1+\lfloor\log_2 d\rfloor)+O(1),
+\]
+and in particular
+\begin{equation}\label{eq:dyadic}
+ \sum_p N_p/p\le CTL^2 .
+\end{equation}
 
-\section{Reproducibility and scope of verification}\label{sec:repro}
+For deficits above the last threshold, the \(2\beta\) option is optimistic at \(S(\theta)\) with probability at least \(\bar\Phi(1/2)\) on a confidence-good prefix. On this event \(H\le 2\beta\|g\|w(X_g)\). Taking expectations before squaring and using Cauchy--Schwarz gives \(H^2\le C\beta^2 d r_{p_{\min}}^2\). Hence
+\[
+ \sum_t\EE[H_t\one_{\{H_t>\delta/p_{\min}\}}]
+ \le C\frac{p_{\min}}{\delta}\beta^2 d\,\frac{dL}{\sqrt{p_{\min}}}+O(1)
+ \le C\delta T .
+\]
+The remaining deficits cost at most \(\delta T+2\delta\sum_p N_p/p\) by dyadic partition. Equations~\eqref{eq:ord} and~\eqref{eq:dyadic} and at most \(4d\) expected tests of cost at most two prove \(\widetilde O(d^{5/4}\sqrt T)\). Each branch makes exactly one call and plays its reply. Together with Sections~\ref{sec:rounded} and~\ref{sec:short} this proves the middle line of~\eqref{eq:rates}.
 
-The accompanying standalone Python script \code{verify.py} requires only Python~3.8+ and the standard library; passing \code{--demo} additionally runs three fixed-seed example games using \code{HiddenGame} and \code{sample\_policy}. The policy accepts only \code{query(u)} and \code{play(i)} callbacks and maintains its Cholesky factor via rank-one Givens rotations, while \code{HiddenGame} recomputes triangular factors directly from the public history.
+\section{Reward-adaptive menus and total query budgets}\label{sec:batch}
 
-For numerical stability and exact boundary fidelity, \code{verify.py} rescales every nonzero query \(u\) by \(\max_i |u_i|\) before computing Euclidean norms and inner products, preventing floating-point overflow or underflow on extreme coordinates such as \((1.4\times 10^{308}, 1.4\times 10^{308})\). When all arguments \((u, v, \rho)\) are exact integers or rational \code{Fraction}s, \code{selector} evaluates the strict half-space test \(\langle u, v\rangle > \rho\|u\|\) via an exact square-root-free polynomial test; in floating-point mode (such as when passing IEEE-754 floats for \(\rho\)), exact boundary ties---for example the Pythagorean triple \(29^2 + 420^2 = 421^2\) against radius \(29/421\)---are subject to binary floating-point rounding of \(\rho\) and normalized directions.
+We give the finite bounds underlying the third line of~\eqref{eq:rates} and Theorem~\ref{thm:budget}. Here every play enters the regression. The upper bound applies unchanged to all three menu classes. In the lower bound, the ability to use rewards lets the environment whiten a posterior residual at every round. To pass to expected budgets we keep the lower bound integrated over legal parameters until after truncation.
 
-All rational checks---408 odd-dimensional spherical cap integrals and transfer margin bounds, non-diagonal Gaussian square completion and 1,053 triangular precision factors, 3,430 zero-noise axis histories comparing exact reference decisions against numerical prefixes through first hit, and 10,395 exact finite-menu independent-copy comparisons---run deterministically in exact rational arithmetic. Normal tails, 200 budget parameter combinations, and sampled policy executions provide numerical sanity checks. The universal minimax bounds, conditional distributions, and measure-excision transfer are analytic results proved above; \code{verify.py} is neither an automated theorem prover nor an exhaustive search over policies.
+\subsection{A Gaussian batch using only current replies}
+
+Let \(\ell=\log(eq)\) as before and set
+\[
+ \begin{aligned}
+ J_T&=d\log(1+T/d),& b&=1+\sqrt{J_T+2\log T},\\
+ p_0&=1-e^{-\bar\Phi(1)},& D_q&=\sqrt{2+\frac{8\log q+4d\log2}{\ell}} .
+ \end{aligned}
+\]
+\begin{proposition}[Pathwise budget]\label{prop:path}
+For each integer \(N\ge T\) define
+\[
+ \rho_N=\sqrt{1-(128N)^{-2/(d-1)}},\qquad
+ s_N=\tfrac18\min\{1,d/(\rho_N\sqrt T)\}.
+\]
+Then the reward-adaptive value satisfies
+\begin{equation}\label{eq:bounds}
+ \frac{s_B T}{4}
+ =\frac{T}{32}\min\left\{1,\frac d{\rho_B\sqrt T}\right\}
+ \le D_B\le \min\left\{2T,\ 2+\frac{3bD_q}{p_0}\sqrt{2TJ_T}\right\}.
+\end{equation}
+The lower bound permits convex combinations of current replies. The upper bound uses \(q\) nonadaptive queries per round and plays a single reply.
+\end{proposition}
+
+For \(q=1\) the policy is inflated Gaussian Thompson sampling~\cite{AgrawalGoyal2013,AbeilleLazaric2017}. The EATS algorithm of Kitamura, Liu and Szepesv\'ari~\cite[Sections~4--5, Algorithm~2 and Proposition~5.4]{KLZ2026} takes a maximum over paired signed perturbations at scale proportional to \(1/\sqrt{2\log N}\) for \(N\) pairs. Their limiting comparison with upper confidence bounds motivates a finite-batch question. Related maxima appear in Ishfaq et al.~\cite[Algorithm~2]{Ishfaq2021} and Ash et al.~\cite[Algorithm~1]{Ash2021}. We use independent probes with denominator \(\sqrt{1+\log q}\) to keep the optimism probability bounded below uniformly in \(q\).
+
+\paragraph{Policy and confidence.}
+Initialize \(V_1=I\), \(b_1=0\). Put \(\widehat\theta_t=V_t^{-1}b_t\), draw independent standard Gaussian vectors \(G_{t,j}\), and query
+\[
+ U_{t,j}=\widehat\theta_t+(b/\sqrt\ell)V_t^{-1/2}G_{t,j},\qquad
+ X_{t,j}=S_t(U_{t,j}),\qquad 1\le j\le q .
+\]
+Play the reply with greatest own score \(U_{t,j}^\top X_{t,j}\), breaking ties by first index. Write \((U_t,X_t)\) for this pair and \(x_t=X_t\). Update \(V_{t+1}=V_t+x_tx_t^\top\), \(b_{t+1}=b_t+x_tY_t\). The total is \(qT\le B\). For \(V_t=C_t^\top C_t\), sampling with \(C_t^{-1}G_{t,j}\) gives the same law. Maintaining an upper triangular factor by \(d\) Givens rotations and keeping only the best candidate requires \(O(d^2)\) memory and \(O(qd^2)\) real arithmetic operations per round.
+
+The Gaussian mixture calculation in Section~\ref{sec:labels}, here with \(M_t=\sum_{i<t}x_i\xi_i\) and unit noise proxy, gives
+\[
+ \EE\frac{\exp(\|M_t\|_{V_t^{-1}}^2/2)}{\sqrt{\det V_t}}\le1.
+\]
+At each fixed time, except with probability \(1/T\), we have
+\(\|\widehat\theta_t-\theta\|_{V_t}\le\|M_t\|_{V_t^{-1}}+1\le b\) since \(\log\det V_t\le J_T\). This event depends only on the past.
+
+\paragraph{Optimism and the winning perturbation.}
+Condition on such a good past and the committed menu. Suppress \(t\) and put \(x^*=S(\theta)\). Each probe is optimistic at \(x^*\) with probability at least \(\bar\Phi(\sqrt\ell)\), by the confidence bound in that direction. For \(x^*=0\) every support score is already at least zero. Thus
+\[
+ \PP(U^\top X\ge h(\theta))\ge 1-\exp(-q\bar\Phi(\sqrt\ell))\ge p_0 .
+\]
+Indeed integration by parts gives \(\bar\Phi(z)\ge z\phi(z)/(1+z^2)\) for \(z>0\), so \(e^{z^2-1}\bar\Phi(z)\) is increasing for \(z\ge1\). For \(A=\|U-\theta\|_V\), the square moment bound
+\[
+ \EE\max_{j\le q}\|G_j\|^2\le 4\log\EE\sum_{j\le q} e^{\|G_j\|^2/4}
+ =4\log q+2d\log2
+\]
+implies \(\EE A^2\le b^2 D_q^2\) by \(A\le b(1+\max_j\|G_j\|/\sqrt\ell)\).
+
+\paragraph{An independent copy.}
+Introduce an independent copy \((U',X',A')\) under the same conditional law, only for analysis. On \(U'^\top X'\ge h(\theta)\), optimality at \(U\) implies
+\[
+ h(\theta)-\theta^\top X\le (U'-U)^\top X'+(U-\theta)^\top X
+ \le(A'+A)w(X')+A w(X),\qquad w(x)=\|x\|_{V^{-1}}.
+\]
+The copy event is independent of the actual regret conditionally. Drop its indicator on the nonnegative right and apply Cauchy--Schwarz to each term. The conditional expected regret is at most \(3bD_q(\EE w(X)^2)^{1/2}/p_0\). Equation~\eqref{eq:width} on all plays gives \(\sum_t w_t(x_t)^2\le2J_T\). Summing over good prefixes and charging the remaining ones at most \(2T/T\) proves the upper bound in~\eqref{eq:bounds}.
+
+\subsection{Hiding a spike in the posterior residual}\label{sec:whitening}
+
+For a static convex body, Brieden et al.~\cite[Section~2.C, Theorem~2.4]{BGKLS2001} couple oracle queries on a ball and a hull with added spikes. Related transcript arguments occur in the swap-regret saddle problem~\cite{WuPengSwap} and in Agrawal's linear Bellman-completeness construction~\cite[Sections~4.1 and~5.3]{Agrawal2026Bellman}. Here the reference rewards carry information about the unknown vector. Whitening its remaining estimation error keeps the direction uniform on the uncensored reference history and preserves a positive expected payoff.
+
+Fix a pathwise cap \(N\ge T\) and abbreviate \(\rho=\rho_N\), \(s=s_N\), \(a=s/\sqrt d\), \(\gamma=s^2\rho^2T/d^2\le1/64\). For a fixed parameter \(\theta\) form from the public past
+\[
+ P_t=a^{-2}I+\sum_{i<t}x_ix_i^\top,\qquad
+ m_t=P_t^{-1}\sum_{i<t}x_iY_i,\qquad z_t=C_t(\theta-m_t).
+\]
+Take \(C_t=P_t^{1/2}\), or the upper triangular factor of positive diagonal satisfying \(C_t^\top C_t=P_t\). Put \(v_t=z_t/\|z_t\|\) with value \(e_1\) at zero. The menu is \(\conv(\rho\BB\cup\{v_t\})\) and the selector is
+\[
+ S_t(u)=
+ \begin{cases}
+ v_t &\text{if }u^\top v_t>\rho\|u\|,\\
+ \rho u/\|u\| &\text{if }u\ne0\text{ and the spike does not win},\\
+ \rho e_1 &\text{if }u=0 .
+ \end{cases}
+\]
+The rule remains defined after any discovery. It uses past rewards in \(m_t\), which is precisely why it belongs to the reward-adaptive class.
+
+For analysis extend the formulas to \(\theta\sim\NN(0,a^2I)\), independent of the full learner seed and standard normal reward noises. In a reference run give only the radial ball replies with the same zero convention, seed and noises. Denote reference plays by \(X_t\) and evaluate \(P_t,m_t,z_t,v_t\) on this history. Let \(\FF_t\) contain the seed and all reference queries, replies, plays and rewards before round \(t\). No indicators of earlier spike hits or misses are included. The entire current reference list of \(N_t\) queries and the reference play are \(\FF_t\)-measurable, since there are no intermediate rewards. The pathwise budget can be enforced on every transcript, so \(\sum_tN_t\le N\) and \(\|X_t\|\le\rho\), also for convex combinations.
+
+The sequential likelihood for the observed rewards is proportional to
+\(\exp(-\sum_{i<t}(Y_i-X_i^\top\theta)^2/2)\). All actions are chosen predictably given the seed, so multiplying by the prior and completing the square gives
+\[
+ \theta\mid\FF_t\sim\NN(m_t,P_t^{-1}),\qquad
+ z_t\mid\FF_t\sim\NN(0,I),\qquad \theta=m_t+C_t^{-1}z_t .
+\]
+This Gaussian identity concerns the reference run alone. Let \(E_t\) be the event that any current reference query satisfies the strict spike inequality. Using the cap estimate in Section~\ref{sec:ellipsoid},
+\[
+ \PP(E_t\mid\FF_t)\le \tfrac12 N_t(1-\rho^2)^{(d-1)/2}=\frac{N_t}{256N},
+ \qquad \PP(E)\le1/256,\quad E=\bigcup_{t=1}^T E_t .
+\]
+Until the first differing reply, even adaptive within-round branches coincide. Thus the actual and reference runs agree on \(E^c\). We have used no conditioning on the event of agreement in computing the posterior.
+
+\subsection{An integrated gap on legal instances}
+
+Since \(\tr P_t/d\le a^{-2}(1+\gamma)\), convexity of \(u^{-1/2}\) and \(u^{-1}\) gives
+\[
+ \tr P_t^{-1/2}/d\ge a/\sqrt{1+\gamma},\qquad
+ \tr P_t^{-1}\ge s^2/(1+\gamma).
+\]
+For the triangular choice, the arithmetic--geometric mean inequality applied to the positive diagonal of \(C_t^{-1}\) and then the eigenvalues of \(P_t\) gives the same bound
+\(\tr C_t^{-1}/d\ge(\det P_t)^{-1/(2d)}\ge a/\sqrt{1+\gamma}\).
+An arbitrary rotation of a whitening factor need not preserve this trace bound.
+
+For a standard Gaussian \(G\), sign and permutation symmetry give
+\(\EE[GG^\top/\|G\|]=I\,\EE\|G\|/d\), while \(\|G\|\ge\|G\|_1/\sqrt d\) gives \(\EE\|G\|\ge\sqrt{2d/\pi}\). Thus
+\[
+ \EE[\theta^\top v_t\mid\FF_t]
+ =\frac{\EE\|G\|}{d}\tr C_t^{-1}\ge s\sqrt{2/\pi}/\sqrt{1+\gamma}.
+\]
+The total second moment identity
+\(\EE\|m_t\|^2+\EE\tr P_t^{-1}=\EE\|\theta\|^2=s^2\) implies
+\[
+ \EE\theta^\top X_t=\EE m_t^\top X_t
+ \le\rho s\sqrt{\gamma/(1+\gamma)} .
+\]
+Write \(W_0=\sum_t\theta^\top(v_t-X_t)\) and \(F_0=\{\|\theta\|\le1\}\).
+The actual regret \(R_T^{(N)}\) is at least \(W_0\) on \(F_0\cap E^c\) and is always nonnegative. Since \(|W_0|\le2T\|\theta\|\), excision of \(E\) costs at most \(2Ts/16\) by Cauchy--Schwarz. Excision of \(F_0^c\) costs at most \(2Ts^2\). Hence
+\begin{equation}\label{eq:integrated}
+ \EE[\one_{F_0}R_T^{(N)}]\ge
+ sT\left(\frac{\sqrt{2/\pi}-1/8}{\sqrt{1+1/64}}-\frac18-\frac14\right)
+ >\frac{sT}{4}.
+\end{equation}
+The last inequality follows from \(\pi<22/7\). The legal parameters have total mass at most one, so some fixed legal instance has expected regret greater than \(sT/4\). Taking \(N=B\) proves the remaining assertion of Proposition~\ref{prop:path}. Also \(R_T^{(N)}\le2T\|\theta\|\), so splitting the integral at \(sT/8\) yields
+\[
+ sT/4<sT/8+2sT\sqrt{\PP(F_0\cap\{R_T^{(N)}\ge sT/8\})}.
+\]
+Some legal instance therefore has probability at least \(1/256\) of regret at least \(sT/8\).
+
+\begin{corollary}[Polytopes]\label{prop:polytope}
+Restricting every menu to a convex polytope loses at most a factor of two in the pathwise lower bound in~\eqref{eq:bounds}.
+\end{corollary}
+\begin{proof}
+Take \(r=\min\{2\rho,1\}\). Cover the sphere by finitely many open caps of threshold \(\rho/r<1\), and let \(P\) be the hull of their centers scaled by \(r\). Then \(\rho\BB\subseteq P\subseteq r\BB\) by support comparison. Return the first maximizing vertex of \(P\) unless the spike strictly exceeds \(h_P(u)\). A hit still requires \(u^\top v_t>\rho\|u\|\). Replace \(\rho\) by \(r\) in the definition of \(s,\gamma\) and the play norm bound, keeping the original cap threshold. The resulting \(s\) is at least \(s_N/2\), proving the claim. No bound on the number of vertices is required.
+\end{proof}
+
+\subsection{Expected counts on fixed instances}\label{sec:expected}
+
+\begin{proposition}[Expected-budget lower bound]\label{prop:expected}
+If a learner terminates almost surely, makes at least one call per round and uses at most \(B\) calls in expectation on each legal instance, some fixed reward-adaptive instance satisfies, for \(N=64B\),
+\begin{equation}\label{eq:expected}
+ \EE R_T>\frac{7s_N T}{32},\qquad
+ s_N=\frac18\min\left\{1,\frac d{\sqrt T\sqrt{1-(128N)^{-2/(d-1)}}}\right\}.
+\end{equation}
+\end{proposition}
+\begin{proof}
+Simulate the learner under a cap \(N\), reserving one call for each later round. If the next requested call would violate this reserve, play an existing reply and make one call per remaining round, abandoning the original policy. The first call always fits. Couple the two policies until this switch on a fixed legal instance. A switch implies that the original total would exceed \(N\), since all later rounds still require a call. Markov's inequality bounds the probability by \(1/64\). Even if future menus diverge, either total regret lies in \([0,2T\|\theta\|]\).
+
+Apply~\eqref{eq:integrated} to the truncated learner with \(s=s_N\). Use the count assumption only for legal fixed parameters and integrate the switching loss over \(F_0\) before selecting an instance. This gives
+\[
+ \EE[\one_{F_0}R_T]>
+ sT/4-\frac{2T}{64}\EE[\one_{F_0}\|\theta\|]
+ \ge sT(1/4-2/64)=7sT/32 .
+\]
+Averaging proves~\eqref{eq:expected}. The order of these operations matters. The root mean square \(s\) need not bound the norm of an individual witness.
+\end{proof}
+
+The budget dependence follows since \(q\le B/T<2q\) and
+\[
+ \rho_N^{-1}\ge\max\{1,\sqrt{(d-1)/(2\log(128N))}\},\qquad
+ \log(128N)\le C\ell\log(2T)\quad (N=B\text{ or }64B).
+\]
+Use \(D_q^2\le10+4d/\ell\) and \(b\sqrt{J_T}=O(d\log(2T))\) in~\eqref{eq:bounds}. This proves the reward-adaptive rates uniformly in \(B\). At \(T=d^3\) and \(B=T\) the pathwise lower bound is \(\Omega(d^3/\sqrt{\log d})\). Polynomially many queries in \(d,T\) retain the one-call rate up to logarithms. The Gaussian upper bound is available to all classes, which gives the additional option in the bound for \(A_B\).
+
+At expected budget \(T\) each legal run has exactly \(T\) calls almost surely. The truncation at \(T\) changes no risk. For \(k=B-T>0\), truncate the \emph{extra} calls at \(64k\). The switch probability on each legal instance is again at most \(1/64\). Use Proposition~\ref{prop:rounded} with cap \(T+64k\) and its corresponding \(r_0\) and \(\alpha\). On its random legal family the original learner has \(R_T\ge s\alpha T/4\) with probability at least \(2/3-1/64\). Subtracting the switch probability here preserves the factor \(\alpha\) in the gap. Since \(T+64k\le64B\) and \(1+64k\le64(1+k)\), only absolute constants change. The ball lower bound required no cap, and all upper bounds obey pathwise budgets. This proves Theorems~\ref{thm:single} and~\ref{thm:budget}.
+
+\section{What changes when a reply can be discarded}\label{sec:scope}
+
+The projection argument uses both a changing state and a compulsory play. The following calculations isolate the roles of these assumptions. They concern particular distributions, so they impose no further minimax conclusion on arbitrary oblivious menus or on the two-call problem.
+
+\subsection{A single query and a correlated prior}
+
+For \(\theta=sb\) with \(\|b\|=1\) and a unit point \(v\) with \(b^\top v=\alpha\), the improvement over the best play in \(\rho\BB\) is \(s(\alpha-\rho)_+\). Even the worst decoy loses at most \(s(\alpha+\rho)\) if \(\alpha\ge\rho\). In particular \(\alpha=2\rho\), \(s\le d/(8\rho\sqrt T)\) yield at most \(3d/(8\sqrt T)\) per round. Hiding an almost tangent point can make the payoff gap too small.
+
+At the other extreme, let \(b\) be a uniform sign vector divided by \(\sqrt d\), put \(\theta=b/2\), and add \(b\) to \(r\BB\) with \(r=\sqrt{12\log d/d}\) for large \(d\). A unit query \(f\) hits with probability \(a\le e^{-dr^2/2}=d^{-6}\) by the sign exponential moment bound. Its expected gap is at least \((1-a)(1-r)/2\). The reply conveys at most \(h_2(a)+ad\log2\) nats, where \(h_2\) is binary entropy. On a miss compare the Gaussian reward law to \(\NN(0,1)\). After weighting by the miss probability the additional information is at most \(\EE (r b^\top f)^2/8=r^2/(8d)\). A hit already identifies \(b\). The same bounds apply at zero with the fixed decoy and by conditioning on an independently randomized query. Thus the ratio of squared expected gap to information in the query, reply and reward can be \(\Omega(d^2/\log d)\). This excludes a uniform \(O(d)\) one-step argument for such correlated priors. Subsequent queries can use an increasingly informative estimate.
+
+\subsection{Freezing the span or collecting unplayed centers}
+
+Take \(T=d^3\), \(r=r_0(T)\), \(\alpha=c_0\sqrt r\), \(s=c_1d/(r\sqrt T)\), \(\eta=r/8\) in the random family of Section~\ref{sec:rounded}, for sufficiently large \(d\). Keep this one-call value of \(\alpha\) in both examples. For
+\(n=d\lceil d^{3/2}(\log d)^3\rceil\) rounds cycle through the positive coordinate axes. In the pure decoy reference run their coordinate averages divided by \(r\) give
+\[
+ u=sb+\sqrt{d/(nr^2)}\,G,\qquad G\sim\NN(0,I),\qquad f=u/\|u\|.
+\]
+With probability \(1-O(d^{-4})\), the spherical cap bound gives \(\max_i|b_i|\le5\sqrt{\log d/d}\). The Gaussian center projections on the axes, on \(b\) and on the reference direction \(f\) have magnitude at most \(r/8\) after division by \(4\sqrt d\), with the same failure order by a union bound. The norm cutoffs also hold. Hence every axis probe during exploration returns a decoy. The reference estimate avoids conditioning its noise on these misses. Gaussian scalar and norm tails give \(b^\top u\ge s/2\) and \(\|u\|\le s+2d/(r\sqrt n)\) with the same probability bound. Thus
+\[
+ \frac{\alpha b^\top f}{r}\ge\frac{\alpha s}{2rs+4d/\sqrt n}\longrightarrow\infty .
+\]
+Consequently \(f\) wins while \(M=\{0\}\).
+
+\paragraph{Frozen span.}
+If \(M\) stays zero, repeating \(f\) then loses at most \(2s\eta\) per round. The total expected regret is at most \(2sn+2s\eta T+O(sTd^{-4})=o(s\alpha T)\). Freezing this construction therefore fails to give its action-adaptive lower bound.
+
+\paragraph{Discarded replies.}
+Under the actual projection rule, use \(h=\lceil\alpha^{-2}(\log d)^2\rceil\) additional rounds to query both \(f\) and an axis, playing the axis. This keeps the span zero. Subtracting \(\eta f\) from each unused winner yields the centers. In the uncensored reference calculation with zero span their average divided by \(\alpha\) has error covariance \(I/(16d h\alpha^2)\) around \(b\). A Gaussian norm bound gives error at most \(1/(\alpha\sqrt h)\) except on a tail of order \(O(d^{-4})\). Normalize the average to \(f'\), so \(\|f'-b\|\le2/\log d\). A fresh center obeys the same projection bound along \(f'\) and the next probe in this direction wins. Play that reply. Thereafter \(\|(I-\Pi_M)b\|\le2/\log d\). Since \(b^\top(I-\Pi_M)b=\|(I-\Pi_M)b\|^2\), all subsequent absolute mean payoffs are at most \(s(4\alpha/(\log d)^2+2r)\) on the good event. As \(n+h+1=o(\alpha T)\), the expected regret is \(o(s\alpha T)\) with at most \(T+h\) calls. Proposition~\ref{prop:rounded} changes \(\alpha\) with the extra allowance, so its conclusion is consistent with this example.
+
+\section{Finite checks and their scope}\label{sec:checks}
+
+The companion script evaluates a three-round example in double precision. Take the sign prior above, \(\theta=0.8b\), a fixed hull of \(r\BB\) and \(b\), and normalized nonzero ternary query vectors. Rewards in \(\{-1,1\}\) have the required mean. A strict hit identifies \(b\) and permits zero subsequent regret. Given weights \(p_i\) on states \(b_i\), let \(M_f=\{i:b_i^\top f\le r\}\), \(w_i(y)=p_i\one_{\{i\in M_f\}}(1+0.8yr b_i^\top f)/2\), and \(P_y=\sum_i w_i(y)\). With \(V_0=0\), the remaining value is
+\[
+ V_n(p)=\min_f\left\{0.8\sum_{i\in M_f}p_i(1-r b_i^\top f)
+       +\sum_{y=\pm1:\,P_y>0}P_y V_{n-1}(w(y)/P_y)\right\}.
+\]
+Averaging a Bayes policy over signed permutations gives constant risk on the cube, so the uniform-prior value is minimax for this finite game. Only the initial query is reduced by symmetry. For \(d=4,r=0.40\), a missed axis reveals its sign, so reversing the axis wins. The value \(0.48\) is half the first loss \(0.8(1+0.40/2)\). At \(r=0.90\) the optimal initial probe uses all four coordinates and the computed value is \(2.05361\).
+
+The exact rational tests cover selected cap integrals, triangular precision and Gaussian mixture identities, projection increments, finite support comparisons, fixed steps, a separate normalized-step grid, regression identities and truncation counts. The axis replay compares rational first-hit decisions with a floating-point implementation. Additional numerical checks cover Gaussian tails, the batch policy, scaling identities and clipped-density quadrature at four shifts with cutoff eight. The latter evaluates mass, mean and the ratio \(\chi^2/v^4\) at the sampled shifts only. The asymptotic bounds, conditional laws and stopped likelihood estimates are proved analytically. The script neither verifies those proofs formally nor searches over all policies.
 
 \section*{Author contributions and use of AI}
-Peiwei Wu and Qian Peng conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
+Peiwei Wu and Qian Peng conceived the research program, formulated the theoretical framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
 
 \begin{thebibliography}{99}
 \raggedright
@@ -355,12 +983,12 @@ Zenodo, 2026.
 \bibitem{AgrawalGoyal2013}
 S.~Agrawal and N.~Goyal,
 \emph{Thompson Sampling for Contextual Bandits with Linear Payoffs},
-Proceedings of ICML 2013, PMLR \textbf{28}(3), 127--135; revised Theorem~1 in \arxiv{1209.3352}.
+Proceedings of ICML 2013, PMLR \textbf{28}(3), 127--135. Revised Theorem~1 in \arxiv{1209.3352}.
 
 \bibitem{Ash2021}
 J.~T.~Ash, C.~Zhang, S.~Goel, A.~Krishnamurthy, and S.~Kakade,
 \emph{Anti-Concentrated Confidence Bonuses for Scalable Exploration},
-\arxiv{2110.11202v2} (2021).
+\arxiv{2110.11202} (2021).
 
 \bibitem{BGKLS2001}
 A.~Brieden, P.~Gritzmann, R.~Kannan, V.~Klee, L.~Lov\'asz, and M.~Simonovits,
@@ -371,7 +999,7 @@ Mathematika \textbf{48} (2001), no.~1--2, 63--105.
 \bibitem{DAmbrosio2026}
 I.~D'Ambrosio,
 \emph{Ordinary Thompson Sampling Has Bayesian Regret at Most $2d\sqrt{T}$ in Linear Bandits},
-Hexagon \href{https://hexagonmath.org/2612.05069v2}{2612.05069v2} / \doi{10.5281/zenodo.25469180} (2026).
+Zenodo, 2026. \doi{10.5281/zenodo.25469180}.
 
 \bibitem{Demin2026}
 D.~Demin,
@@ -387,7 +1015,7 @@ A.~Gopalan,
 \bibitem{HamidiBayati2020}
 N.~Hamidi and M.~Bayati,
 \emph{On Frequentist Regret of Linear Thompson Sampling},
-\arxiv{2006.06790} (2020).
+\arxiv{2006.06790} (revised 2023).
 
 \bibitem{Ishfaq2021}
 H.~Ishfaq, Q.~Cui, V.~Nguyen, A.~Ayoub, Z.~Yang, Z.~Wang, D.~Precup, and L.~Yang,
@@ -405,21 +1033,32 @@ T.~Kitamura, S.~Liu, and C.~Szepesv\'ari,
 \emph{Randomized Exploration for Linear Bandits via Absolute Perturbations},
 \arxiv{2606.28616} (2026).
 
-\bibitem{vanErven2025NeurIPS}
-T.~van Erven, J.~Mayo, J.~Olkhovskaya, and C.-Y.~Wei,
-\emph{An Improved Algorithm for Adversarial Linear Contextual Bandits via Reduction},
-Advances in Neural Information Processing Systems \textbf{38} (NeurIPS 2025).
-\href{https://proceedings.neurips.cc/paper_files/paper/2025/hash/c5ecef120f0543f34e36e1112fbbe4e8-Abstract-Conference.html}{NeurIPS 2025}.
+\bibitem{RT2010}
+P.~Rusmevichientong and J.~N.~Tsitsiklis,
+\emph{Linearly Parameterized Bandits},
+Mathematics of Operations Research \textbf{35} (2010), no.~2, 395--411.
+\doi{10.1287/moor.1100.0446}.
 
 \bibitem{vanErven2026Arxiv}
 T.~van Erven, J.~Mayo, J.~Olkhovskaya, and C.-Y.~Wei,
 \emph{An Improved Algorithm for Adversarial Linear Contextual Bandits via Reduction},
-June 2026 revision, \arxiv{2508.11931v3}.
+NeurIPS 2025, revised June 2026, \arxiv{2508.11931}.
+
+\bibitem{Wei2026}
+C.-Y.~Wei,
+\emph{Follow the Perturbed Leader for Linear Bandits: \(\sqrt T\) Regret over General Action Sets},
+\arxiv{2610.17818} (2026).
 
 \bibitem{WuPengSwap}
 P.~Wu and Q.~Peng,
 \emph{Oracle Complexity of the Quadratic Swap-Regret Saddle},
-GitHub repository \url{https://github.com/zxcipo753/oracle-complexity-quadratic-swap-regret-saddle}, December 2026.
+\href{https://github.com/zxcipo753/oracle-complexity-quadratic-swap-regret-saddle}{GitHub repository}, December 2026.
+
+\bibitem{Zhu2022}
+Y.~Zhu, D.~J.~Foster, J.~Langford, and P.~Mineiro,
+\emph{Contextual Bandits with Large Action Spaces: Made Practical},
+Proceedings of ICML 2022, PMLR \textbf{162}, 27428--27453.
+\href{https://proceedings.mlr.press/v162/zhu22b.html}{PMLR 162}.
 
 \end{thebibliography}
 \end{document}

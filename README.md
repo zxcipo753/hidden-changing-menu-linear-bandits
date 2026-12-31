@@ -1,45 +1,63 @@
 # The Price of a Linear Optimization Oracle for Hidden, Changing Action Sets
 
-Peiwei Wu and Qian Peng  
-December 31, 2026
+Peiwei Wu and Qian Peng · December 31, 2026  
+Corresponding author — Qian Peng · [qianpeng@student.unimelb.edu.au](mailto:qianpeng@student.unimelb.edu.au)
 
-Qian Peng is the corresponding author. Contact [qianpeng@student.unimelb.edu.au](mailto:qianpeng@student.unimelb.edu.au).
+[Manuscript](main.pdf) · [LaTeX source](main.tex) · [Verification script](verify.py) · [Citation metadata](CITATION.cff) · [Zenodo concept DOI](https://doi.org/10.5281/zenodo.25818803)
 
-[Repository](https://github.com/zxcipo753/hidden-changing-menu-linear-bandits) · [Manuscript](main.pdf) · [LaTeX source](main.tex) · [Verification script](verify.py)
+## How the menu's information affects regret
 
-## Overview
+A linear optimization oracle returns a maximizer over a hidden convex action set. In each round the learner must play one current reply. With one call, the only reply becomes public. The table gives minimax expected regret for $d\ge2$ and $T\ge d^2$, suppressing powers of $\log(2T)$.
 
-We establish tight minimax expected regret bounds (up to logarithmic factors in the horizon $T$) for linear bandits with hidden, changing convex action sets accessed only through a linear optimization oracle under a pathwise total query budget $B \ge T$ in dimension $d \ge 2$ and horizon $T \ge d^2$.
+| One-call menu class | Rate | At $T=d^3$ for large $d$ |
+| --- | --- | --- |
+| Oblivious, common known ellipsoid plus a separated point | $d\sqrt T$ | $d^{5/2}$ |
+| Action-adaptive, reward-blind | $\min\{\sqrt d\,T^{3/4},d^{5/4}\sqrt T\}$ | $d^{11/4}$ |
+| Reward-adaptive | $\min\{T,d^{3/2}\sqrt T\}$ | $d^3$ |
 
-An instance specifies a fixed reward vector $\theta \in \mathbb{B}$ together with a sequence of measurable history maps $(K_t, S_t)$ that may depend on the previously played actions and observed noisy rewards (and may hardwire $\theta$). Before each round's fresh randomness, the environment commits to a nonempty compact convex set $K_t \subseteq \mathbb{B}$ and a deterministic maximizing selector $S_t(u) \in \arg\max_{x \in K_t} \langle u, x \rangle$. The learner probes the oracle, plays one returned point $x_t$, and observes one conditional $1$-sub-Gaussian reward $\langle \theta, x_t \rangle + \xi_t$.
+The first row uses the geometric hypotheses in Section 1.2. Section 2 gives a matching lower bound within this class and an upper bound of $O_\kappa(d\sqrt{T\log(2T)})$ without knowledge of the separation scale. For unrestricted oblivious menus the bounds are $c d\sqrt T\le O_T\le A_T$.
 
-- **One oracle call per round ($B = T$).** The minimax expected regret satisfies
-  $$\mathcal{R}_1(d, T) = \widetilde{\Theta}\!\left(\min\{T, d^{3/2}\sqrt{T}\}\right),$$
-  ruling out any uniform $\widetilde{O}(d\sqrt{T})$ guarantee; at $T = d^3$ the lower bound is $\Omega(d^3/\sqrt{\log d})$ and at $T = d^2$ regret is linear for large $d$.
-- **Adaptive total budget ($B \ge T$, $q = \lfloor B/T \rfloor$).** Allowing arbitrary adaptive query allocation across rounds and queries, the minimax value satisfies
-  $$\mathcal{V}_B = \widetilde{\Theta}\!\left(\min\!\left\{T,\; d\sqrt{T}\sqrt{1 + \frac{d}{\log(eq)}}\right\}\right)$$
-  uniformly in $B$ up to logarithmic factors in $T$, with explicit finite-horizon bounds on both sides and a finite-polytope extension losing at most a factor of $2$.
+The raw reward is public. A reward-blind menu and its selector can respond only to past plays. The noise kernel may use earlier raw rewards, the current menu and the play. It must remain the same conditional on the learner's private history and randomization up to the play. The learner keeps its allocation coins and rounded labels private. The proof defers unused labels in an ideal binary experiment.
 
-## Scope and open directions
+## Total query budgets
 
-The theorems close the logarithmic-precision minimax tradeoff for hidden, reward-aware, nonanticipating menus under pathwise query caps. Oblivious menu sequences, reward-blind rules, visible menus (where the action set can be inspected directly before querying), exact logarithmic factors, bit-complexity limits, and expected-only call budgets remain outside these results.
+Write $q=\lfloor B/T\rfloor$ for an integer budget $B\ge T$. Under either a pathwise cap or an expected cap on each legal instance, the reward-adaptive value has order
 
-## Verification and reproducibility
+$$
+\widetilde\Theta\left(\min\left\{T,\ d\sqrt T\sqrt{1+\frac{d}{\log(eq)}}\right\}\right).
+$$
 
-The standalone Python script `verify.py` uses Python 3.8+ and the standard library only. From the repository root, run:
+Proposition 12 proves the expected-budget lower bound $7s_NT/32$ with $N=64B$, $\rho_N=\sqrt{1-(128N)^{-2/(d-1)}}$ and $s_N=\min\{1,d/(\rho_N\sqrt T)\}/8$. Theorem 2 gives upper and lower bounds for the reward-blind classes, including the range of extra calls that preserves the one-call order. The full dependence on extra calls for these classes remains undetermined.
 
-```sh
+The [archived reward-adaptive results](https://zenodo.org/records/25818804) include the pathwise tradeoff, posterior whitening, the polytope extension and the Gaussian batch policy. Section 8 gives their proofs and extends the count analysis to expected budgets. Sections 3–7 establish the reward-blind one-call rate using recoverable winning directions and private tests. Section 9 examines what changes if a learner can discard a winning reply.
+
+## Reproduction
+
+Run these commands in the release directory. Check the distributed files before recompiling, since PDF creation timestamps can change the digest.
+
+~~~sh
 shasum -a 256 -c SHA256SUMS.txt
-OMP_NUM_THREADS=1 python3 -IB -W error verify.py
-OMP_NUM_THREADS=1 python3 -IB -W error verify.py --demo
-```
+python3 -I -B -W error verify.py
+python3 -I -B -W error verify.py --demo
+tectonic main.tex
+~~~
 
-The script checks exact rational spherical-cap integrals and transfer constants, non-diagonal Gaussian square completion and triangular precision trace bounds, 3,430 deterministic-noise coupled axis histories through first divergence, 10,395 exact optimistic pair comparisons, extreme floating-point magnitude stability and exact rational boundary tie handling in the menu selector, normal tail monotonicity, parameter budget regimes, and end-to-end callback execution of `HiddenGame` and `sample_policy`. These finite checks complement the analytic proofs in [main.tex](main.tex); they do not constitute a formal proof assistant verification or an exhaustive search over policies.
+The script uses Python 3.8 or later and only the standard library. The optional demo runs three fixed-seed games with the counted oracle and the Gaussian batch policy. The script does not implement the full long-horizon learning algorithm.
+
+| Checks | Coverage |
+| --- | --- |
+| Rational and integer identities | 408 cap integrals, 1,053 triangular precision factors, 10,395 optimistic comparisons, rounded replies and projection increments, 729 predictive mixture paths and the transfer constants |
+| Updates | 2,058 fixed-step support, metric and regression comparisons, plus 3,430 normalized-step cases with $V=4I$, $W=5I$ |
+| Query counting | 20,480 enumerated truncation cases, three additional boundary sequences and callback tests |
+| Mixed exact and numerical replay | 3,430 zero-noise axis histories through first divergence, including no-hit histories |
+| Numerical diagnostics | Twelve finite games, Gaussian tails, 200 budget cases, rate identities on a finite grid and clipped-density quadrature at shifts $-0.04,-0.02,0.01,0.03$ with cutoff $8$ |
+
+The quadrature checks mass, mean and the ratio $\chi^2/v^4$ at those four shifts. Equation (12) retains a clipping error of $T^{-60}$. The conditional distribution arguments, likelihood bounds and minimax statements are analytic proofs.
 
 ## Author contributions and use of AI
 
-Peiwei Wu and Qian Peng conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
+Peiwei Wu and Qian Peng conceived the research program, formulated the theoretical framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
 
 ## License
 
-Metadata is in [CITATION.cff](CITATION.cff). This work is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The work is licensed under [Creative Commons Attribution 4.0 International](LICENSE).

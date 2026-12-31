@@ -12,16 +12,17 @@
       "orcid": "0009-0009-2486-2485"
     }
   ],
-  "version": "1.0.0",
+  "version": "2.0.0",
   "publication_date": "2026-12-31",
   "license": "cc-by-4.0",
   "access_right": "open",
-  "description": "We determine the minimax expected regret for linear bandits with hidden, changing convex action sets accessed solely through a linear optimization oracle under an adaptive total query budget B >= T in dimension d >= 2 and horizon T >= d^2. In each round, the environment commits to a nonempty compact convex subset K_t of the closed Euclidean unit ball and a deterministic maximizing selector S_t, using the public history of previously played actions and observed rewards; the learner queries directions u, plays one returned point x_t, and receives one sub-Gaussian reward. For one call per round (B = T), the minimax regret is \\widetilde{\\Theta}(\\min\\{T, d^{3/2}\\sqrt{T}\\}), ruling out a uniform \\widetilde{O}(d\\sqrt{T}) rate (in particular giving \\Omega(d^3/\\sqrt{\\log d}) at T = d^3 and linear regret at T = d^2 for large d). Under an arbitrary adaptive budget B >= T with q = \\lfloor B/T \\rfloor, the minimax value satisfies (T/32)\\min\\{1, d/(\\rho\\sqrt{T})\\} <= V_B <= \\min\\{2T, 2 + (3\\beta D/p_0)\\sqrt{2TH}\\} with \\rho = \\sqrt{1-(128B)^{-2/(d-1)}}, capturing the exact tradeoff \\widetilde{\\Theta}(\\min\\{T, d\\sqrt{T}\\sqrt{1+d/\\log(eq)}\\}) uniformly in B up to logarithms in T, together with a polytope variant losing at most a constant factor. The lower bound uses a reference ball-only interaction with conditional Gaussian whitening and reorientation to mask a moving rank-one spike behind a small ball, while the matching upper bound uses q independent inflated Gaussian perturbations per round with streaming Cholesky updates and a conditional independent-copy charging argument.",
+  "description": "With one linear optimization call per round, we prove a three-way separation in minimax expected regret for hidden, changing action sets. At horizon \\(T=d^3\\), the rates up to logarithms are \\(d^{5/2}\\) for an oblivious class with a common known ellipsoid and one separated point, \\(d^{11/4}\\) for menus that may depend on past plays alone, and \\(d^3\\) for menus that may also use past rewards. The learner must play the oracle's reply. The resulting linear reward is public, and the conditionally \\(1\\)-sub-Gaussian noise kernel cannot inspect the learner's private memory. For every \\(d\\ge2\\) and \\(T\\ge d^2\\), the middle rate is \\(\\widetilde\\Theta(\\min\\{\\sqrt d\\,T^{3/4},d^{5/4}\\sqrt T\\})\\). In our lower bound the play on a rounded spike reveals the successful query direction, allowing the next menu to discard that component of the parameter. Our upper bound uses privately randomized reward labels to test and correct an estimate. A stopped likelihood comparison permits repeated use of a pilot sample. For the ellipsoid class the learner needs no knowledge of the separation scale. We also determine the reward-adaptive query tradeoff under either a pathwise cap or an expected budget on each instance.",
   "keywords": [
     "linear bandits",
+    "hidden action sets",
     "changing action sets",
     "linear optimization oracle",
-    "Thompson sampling",
+    "reward-blind menus",
     "minimax regret",
     "oracle complexity"
   ],
