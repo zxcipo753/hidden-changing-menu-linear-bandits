@@ -12,11 +12,11 @@
       "orcid": "0009-0009-2486-2485"
     }
   ],
-  "version": "2.0.0",
+  "version": "2.0.1",
   "publication_date": "2026-12-31",
   "license": "cc-by-4.0",
   "access_right": "open",
-  "description": "With one linear optimization call per round, we prove a three-way separation in minimax expected regret for hidden, changing action sets. At horizon \\(T=d^3\\), the rates up to logarithms are \\(d^{5/2}\\) for an oblivious class with a common known ellipsoid and one separated point, \\(d^{11/4}\\) for menus that may depend on past plays alone, and \\(d^3\\) for menus that may also use past rewards. The learner must play the oracle's reply. The resulting linear reward is public, and the conditionally \\(1\\)-sub-Gaussian noise kernel cannot inspect the learner's private memory. For every \\(d\\ge2\\) and \\(T\\ge d^2\\), the middle rate is \\(\\widetilde\\Theta(\\min\\{\\sqrt d\\,T^{3/4},d^{5/4}\\sqrt T\\})\\). In our lower bound the play on a rounded spike reveals the successful query direction, allowing the next menu to discard that component of the parameter. Our upper bound uses privately randomized reward labels to test and correct an estimate. A stopped likelihood comparison permits repeated use of a pilot sample. For the ellipsoid class the learner needs no knowledge of the separation scale. We also determine the reward-adaptive query tradeoff under either a pathwise cap or an expected budget on each instance.",
+  "description": "First released on December 31, 2026 (v1 DOI: https://doi.org/10.5281/zenodo.25818804). With one linear optimization call per round, we prove a three-way separation in minimax expected regret for hidden, changing action sets. At horizon \\(T=d^3\\), the rates up to logarithms are \\(d^{5/2}\\) for an oblivious class with a common known ellipsoid and one separated point, \\(d^{11/4}\\) for menus that may depend on past plays alone, and \\(d^3\\) for menus that may also use past rewards. The learner must play the oracle's reply. The resulting linear reward is public, and the conditionally \\(1\\)-sub-Gaussian noise kernel cannot inspect the learner's private memory. For every \\(d\\ge2\\) and \\(T\\ge d^2\\), the middle rate is \\(\\widetilde\\Theta(\\min\\{\\sqrt d\\,T^{3/4},d^{5/4}\\sqrt T\\})\\). In our lower bound the play on a rounded spike reveals the successful query direction, allowing the next menu to discard that component of the parameter. Our upper bound uses privately randomized reward labels to test and correct an estimate. A stopped likelihood comparison permits repeated use of a pilot sample. For the ellipsoid class the learner needs no knowledge of the separation scale. We also determine the reward-adaptive query tradeoff under either a pathwise cap or an expected budget on each instance. A companion Lean 4 archive formalizes the numbered statements of the manuscript over a shared PolicySpace, with conditional variational mutual-information and abstract Channel formulations for Lemma 6, finite hard-family encodings for the Separated and Reward classes, finite-direction and confidence-reset variants for Proposition 5 and Lemma 8, and full-query measurability on upper-bound witnesses remaining outside literal manuscript constructions.",
   "keywords": [
     "linear bandits",
     "hidden action sets",
@@ -30,7 +30,27 @@
     {
       "identifier": "https://github.com/zxcipo753/hidden-changing-menu-linear-bandits",
       "relation": "isSupplementedBy",
-      "scheme": "url"
+      "scheme": "url",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "10.5281/zenodo.25831993",
+      "relation": "isNewVersionOf",
+      "scheme": "doi",
+      "resource_type": "publication-preprint"
+    },
+    {
+      "identifier": "10.5281/zenodo.25818803",
+      "relation": "isVersionOf",
+      "scheme": "doi",
+      "resource_type": "publication-preprint"
+    }
+  ],
+  "contributors": [
+    {
+      "name": "Peng, Qian",
+      "type": "ContactPerson",
+      "orcid": "0009-0009-2486-2485"
     }
   ]
 }

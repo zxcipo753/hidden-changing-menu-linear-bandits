@@ -54,10 +54,19 @@ The script uses Python 3.8 or later and only the standard library. The optional 
 
 The quadrature checks mass, mean and the ratio $\chi^2/v^4$ at those four shifts. Equation (12) retains a clipping error of $T^{-60}$. The conditional distribution arguments, likelihood bounds and minimax statements are analytic proofs.
 
+## Lean 4 formalization
+
+The companion archive `hidden-changing-menu-linear-bandits-lean4.tar.gz` (SHA-256 `054b770f5b75682addeba9c2f6cceb0fbf83cfd7ed0ff54e6bca7a10acfd278e`) formalizes the 12 numbered statements of this manuscript, including concrete minimax inequalities for action-adaptive short and long horizons over a shared `PolicySpace` and equivalence with expectations over raw reward histories. Four modeling boundaries remain outside literal manuscript constructions in the Lean 4 development:
+
+1. Lemma 6 (`lem:information`) is proved in a conditional variational mutual-information form and via numerical inequalities under abstract `Channel` hypotheses, without exporting an equivalence with standard KL mutual information or explicitly constructing the text's stopped abort process.
+2. The `Separated` and `Reward` classes are encoded via finite hard families and witnesses rather than unified raw history transitions.
+3. Proposition 5 (`prop:rounded`) and Lemma 8 (`lem:pilot`) use finite-direction, signed-band prior, and confidence-reset variants.
+4. The general `Operational` interface requires joint measurability of the observable triple `(calls, play, memory)`, whereas the constructed upper-bound witnesses additionally satisfy full-query measurability.
+
 ## Author contributions and use of AI
 
-Peiwei Wu and Qian Peng conceived the research program, formulated the theoretical framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
+Peiwei Wu and Qian Peng conceived the research program, formulated the theoretical framework and proof strategy, reviewed and revised the manuscript and the Lean 4 formalization scope, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, Lean 4 formalization, verification scripting, and manuscript drafting.
 
 ## License
 
-The work is licensed under [Creative Commons Attribution 4.0 International](LICENSE).
+The manuscript (`main.tex` and `main.pdf`) is licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/), and the verification script (`verify.py`) and repository code are distributed under the [MIT License](LICENSE).
