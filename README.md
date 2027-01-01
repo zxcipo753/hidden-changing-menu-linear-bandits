@@ -56,7 +56,7 @@ The quadrature checks mass, mean and the ratio $\chi^2/v^4$ at those four shifts
 
 ## Lean 4 formalization
 
-The companion archive `hidden-changing-menu-linear-bandits-lean4.tar.gz` (SHA-256 `054b770f5b75682addeba9c2f6cceb0fbf83cfd7ed0ff54e6bca7a10acfd278e`) formalizes the 12 numbered statements of this manuscript, including concrete minimax inequalities for action-adaptive short and long horizons over a shared `PolicySpace` and equivalence with expectations over raw reward histories. Four modeling boundaries remain outside literal manuscript constructions in the Lean 4 development:
+The companion archive `hidden-changing-menu-linear-bandits-lean4.tar.gz` (SHA-256 `d20120276ecc746d6d3525f15550f6c49e418760305be2307ca021a391c0684a`) formalizes the 12 numbered statements of this manuscript, including concrete minimax inequalities for action-adaptive short and long horizons over a shared `PolicySpace` and equivalence with expectations over raw reward histories. Four modeling boundaries remain outside literal manuscript constructions in the Lean 4 development:
 
 1. Lemma 6 (`lem:information`) is proved in a conditional variational mutual-information form and via numerical inequalities under abstract `Channel` hypotheses, without exporting an equivalence with standard KL mutual information or explicitly constructing the text's stopped abort process.
 2. The `Separated` and `Reward` classes are encoded via finite hard families and witnesses rather than unified raw history transitions.
