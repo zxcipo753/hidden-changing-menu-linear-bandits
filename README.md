@@ -56,12 +56,23 @@ The quadrature checks mass, mean and the ratio $\chi^2/v^4$ at those four shifts
 
 ## Lean 4 formalization
 
-The companion archive `hidden-changing-menu-linear-bandits-lean4.tar.gz` (SHA-256 `d20120276ecc746d6d3525f15550f6c49e418760305be2307ca021a391c0684a`) formalizes the 12 numbered statements of this manuscript, including concrete minimax inequalities for action-adaptive short and long horizons over a shared `PolicySpace` and equivalence with expectations over raw reward histories. Four modeling boundaries remain outside literal manuscript constructions in the Lean 4 development:
+The companion release archive `hidden-changing-menu-linear-bandits-lean4.tar.gz` (SHA-256 `bdec17cff008f066f0d6e361de5a3f5665a9ceba93deb2bf72b31c9a649ee632`) formalizes counterparts of the 12 numbered statements of this manuscript, including concrete minimax inequalities for action-adaptive short and long horizons over a shared `PolicySpace` and equivalence with expectations over raw reward histories. Four modeling boundaries remain outside literal manuscript constructions in the Lean 4 development:
 
-1. Lemma 6 (`lem:information`) is proved in a conditional variational mutual-information form and via numerical inequalities under abstract `Channel` hypotheses, without exporting an equivalence with standard KL mutual information or explicitly constructing the text's stopped abort process.
+1. Lemma 6 (`lem:information`) is proved in a conditional variational mutual-information form and via numerical inequalities under abstract `Channel` hypotheses, leaving two bridge layers outside the formalization (equivalence with standard Kullback–Leibler mutual information and explicit construction of the text's stopped abort process).
 2. The `Separated` and `Reward` classes are encoded via finite hard families and witnesses rather than unified raw history transitions.
 3. Proposition 5 (`prop:rounded`) and Lemma 8 (`lem:pilot`) use finite-direction, signed-band prior, and confidence-reset variants.
 4. The general `Operational` interface requires joint measurability of the observable triple `(calls, play, memory)`, whereas the constructed upper-bound witnesses additionally satisfy full-query measurability.
+
+Because the archive uses a flat top-level layout, unpack and verify it in a dedicated subdirectory inside this release directory (where `audit.py` also verifies the adjacent `../main.tex` and `../verify.py` digests):
+
+~~~sh
+mkdir -p lean4
+tar -xzf hidden-changing-menu-linear-bandits-lean4.tar.gz -C lean4
+cd lean4
+shasum -a 256 -c SHA256SUMS
+python3 -W error -IB audit.py
+python3 -W error -IBO audit.py
+~~~
 
 ## Author contributions and use of AI
 

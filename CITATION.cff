@@ -16,7 +16,7 @@ contact:
     email: "qianpeng@student.unimelb.edu.au"
 version: "2.0.1"
 date-released: "2026-12-31"
-license: MIT
+license: "MIT"
 repository-code: "https://github.com/zxcipo753/hidden-changing-menu-linear-bandits"
 keywords:
   - "linear bandits"
@@ -26,3 +26,22 @@ keywords:
   - "reward-blind menus"
   - "minimax regret"
   - "oracle complexity"
+preferred-citation:
+  type: article
+  status: preprint
+  title: "The Price of a Linear Optimization Oracle for Hidden, Changing Action Sets"
+  authors:
+    - family-names: "Wu"
+      given-names: "Peiwei"
+      orcid: "https://orcid.org/0009-0008-3096-1669"
+    - family-names: "Peng"
+      given-names: "Qian"
+      email: "qianpeng@student.unimelb.edu.au"
+      orcid: "https://orcid.org/0009-0009-2486-2485"
+  publisher:
+    name: "Zenodo"
+  version: "2.0.1"
+  year: 2026
+  date-published: "2026-12-31"
+  doi: "10.5281/zenodo.25818803"
+  url: "https://doi.org/10.5281/zenodo.25818803"

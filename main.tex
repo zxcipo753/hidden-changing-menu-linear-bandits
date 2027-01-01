@@ -81,14 +81,14 @@ Value & Menu class & Permitted observations before round \(t\)\\
 \bottomrule
 \end{tabular}
 \end{center}
-Each value is the infimum over randomized learners of the supremum over fixed legal instances of \(\EE R_T\), with a pathwise cap of \(B\) calls in total. A superscript \({\rm exp}\) replaces this cap by almost sure termination and an expected total of at most \(B\) on \emph{each} legal instance. All our minimax lower bounds use independent standard Gaussian noise.
+Each value is the infimum over measurable, non-anticipating randomized learners (using only their own past queries, replies, plays, raw rewards, and internal randomness) of the supremum over fixed legal instances of \(\EE R_T\), with a pathwise cap of \(B\) calls in total. A superscript \({\rm exp}\) replaces this cap by almost sure termination and an expected total of at most \(B\) on \emph{each} legal instance. All our minimax lower bounds use independent standard Gaussian noise.
 
 \paragraph{Reward kernel.}
 In all three classes the noise law is a kernel of the public past, the committed menu and the play. It has mean zero and moment generating function at most \(\exp(\lambda^2/2)\) for every real \(\lambda\). The same kernel applies conditional on the learner's private past and current randomization up to the play. It may use earlier raw rewards even for an oblivious menu. This conditional specification matters in the one-call theorem. A moment bound obtained only after averaging over private memory would not justify deferring unused labels in Section~\ref{sec:labels}.
 
 \subsection{Three one-call rates}
 
-For the first rate we specify a geometric subclass of oblivious menus. Fix \(\kappa\ge1\). The learner knows a symmetric positive definite matrix \(F\) of operator norm at most one. Write
+For the first rate we specify a geometric subclass of oblivious menus. Fix \(\kappa\ge1\). Before play begins, the environment announces a symmetric positive definite matrix \(F\) of operator norm at most one, which is therefore known to the learner. Write
 \[
  K_t=\conv(F\BB\cup\{v_t\}),\qquad z_t=F^{-1}v_t,\qquad \vartheta=F\theta.
 \]
@@ -142,7 +142,7 @@ In particular the order of \(A_T\) persists for \(k\le c\min\{\sqrt{d/\log(2T)},
 
 \subsection{Relation to earlier results}\label{sec:prior}
 
-The reward-adaptive pathwise tradeoff, its one-call specialization, the moving spike based on posterior whitening and the Gaussian batch policy are the previously established reward-adaptive results. We give their proofs in Section~\ref{sec:batch} and extend the lower bound by integrating the cost of truncation under the expected budget. The main new issue is the middle line of~\eqref{eq:rates}. Its lower bound cannot use a posterior mean computed from rewards. Its upper bound must control how much the changing menus learn about estimates that the learner reuses.
+The reward-adaptive pathwise tradeoff, its one-call specialization, the moving spike based on posterior whitening and the Gaussian batch policy are the previously established reward-adaptive results (first released on December~31, 2026, \href{https://doi.org/10.5281/zenodo.25818804}{doi:10.5281/zenodo.25818804}). We give their proofs in Section~\ref{sec:batch} and extend the lower bound by integrating the cost of truncation under the expected budget. The main new issue is the middle line of~\eqref{eq:rates}. Its lower bound cannot use a posterior mean computed from rewards. Its upper bound must control how much the changing menus learn about estimates that the learner reuses.
 
 Gopalan~\cite[Sections~4--5 and Lemma~2]{Gopalan2026} studies one-call randomized algorithms on a known, fixed compact convex set. His fixed sampling mean permits a conditional Gaussian comparison within a stage. In our problem the menu can change immediately after a play. The estimates in Sections~\ref{sec:short} and~\ref{sec:pilot} use reserved labels and a comparison process in which the pilot cancels from the query law. We address the changing-set question under a hidden oracle interface. Algorithms that see the current set before acting have different information.
 
@@ -955,8 +955,8 @@ The companion Lean~4 archive
 \begin{center}
 \small\texttt{hidden-changing-menu-linear-bandits-lean4.tar.gz}
 \end{center}
-formalizes the 12 numbered statements of this manuscript, including concrete minimax inequalities for action-adaptive short and long horizons over a shared \texttt{PolicySpace} and equivalence with expectations over raw reward histories. Four modeling boundaries remain outside literal manuscript constructions in the Lean~4 development:
-(i)~Lemma~\ref{lem:information} is proved in a conditional variational mutual-information form and via numerical inequalities under abstract \texttt{Channel} hypotheses, without exporting an equivalence with standard Kullback--Leibler mutual information or explicitly constructing the text's stopped abort process;
+formalizes counterparts of the 12 numbered statements of this manuscript, including concrete minimax inequalities for action-adaptive short and long horizons over a shared \texttt{PolicySpace} and equivalence with expectations over raw reward histories. Four modeling boundaries remain outside literal manuscript constructions in the Lean~4 development:
+(i)~Lemma~\ref{lem:information} is proved in a conditional variational mutual-information form and via numerical inequalities under abstract \texttt{Channel} hypotheses, leaving two bridge layers outside the formalization (equivalence with standard Kullback--Leibler mutual information and explicit construction of the text's stopped abort process);
 (ii)~the \texttt{Separated} and \texttt{Reward} classes are encoded via finite hard families and witnesses rather than unified raw history transitions;
 (iii)~Proposition~\ref{prop:rounded} and Lemma~\ref{lem:pilot} use finite-direction, signed-band prior, and confidence-reset variants; and
 (iv)~the general \texttt{Operational} interface requires joint measurability of the observable triple \texttt{(calls, play, memory)}, whereas the constructed upper-bound witnesses additionally satisfy full-query measurability.
